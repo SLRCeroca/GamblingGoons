@@ -18,6 +18,11 @@ export class NPCManager {
             1: this.createOverlay(1),
             2: this.createOverlay(2)
         };
+
+        this.externalPrompts = {
+            1: null,
+            2: null
+        };
     }
 
     createOverlay(playerNumber) {
@@ -57,6 +62,28 @@ export class NPCManager {
             hint: container.querySelector('.npc-dialogue-hint')
         };
     }
+
+
+    setExternalPrompt(playerNumber, prompt, owner = 'default') {
+        this.externalPrompts[playerNumber] = {
+            ...prompt,
+            owner
+        };
+    }
+
+    clearExternalPrompt(playerNumber, owner = null) {
+        const currentPrompt = this.externalPrompts[playerNumber];
+
+        if (!currentPrompt) return;
+
+        // Si se indica propietario, solo puede borrar su propio prompt.
+        if (owner !== null && currentPrompt.owner !== owner) {
+            return;
+        }
+
+        this.externalPrompts[playerNumber] = null;
+    }
+
 
     addNPC(npc) {
         this.npcs.push(npc);
@@ -242,7 +269,10 @@ export class NPCManager {
 
             const npc = this.findNearestNPC(player);
 
+            // Los NPC tienen prioridad sobre las mesas.
             if (npc) {
+                this.clearExternalPrompt(playerNumber);
+
                 overlay.container.style.display = 'block';
                 overlay.speaker.textContent = npc.name;
                 overlay.text.textContent = 'Pulsa para hablar.';
@@ -254,6 +284,18 @@ export class NPCManager {
                 if (player.consumeAction('confirm')) {
                     this.startDialogue(playerNumber, npc);
                 }
+
+                continue;
+            }
+
+            // Si no hay NPC, comprobar si otro sistema solicita el overlay.
+            const externalPrompt = this.externalPrompts[playerNumber];
+
+            if (externalPrompt) {
+                overlay.container.style.display = 'block';
+                overlay.speaker.textContent = externalPrompt.speaker;
+                overlay.text.textContent = externalPrompt.text;
+                overlay.hint.textContent = externalPrompt.hint;
             } else {
                 player.clearActions();
                 overlay.container.style.display = 'none';
@@ -268,5 +310,26 @@ export class NPCManager {
         for (const overlay of Object.values(this.prompts)) {
             overlay.container.remove();
         }
+    }
+
+    showExternalPrompt(playerNumber, speaker, message, hint) {
+        const overlay = this.prompts[playerNumber];
+
+        overlay.container.style.display = 'block';
+        overlay.speaker.textContent = speaker;
+        overlay.text.textContent = message;
+        overlay.hint.textContent = hint;
+    }
+
+    hideExternalPrompt(playerNumber) {
+        const overlay = this.prompts[playerNumber];
+
+        // No ocultar el prompt si el jugador está hablando con un NPC.
+        if (this.sessions[playerNumber]) return;
+
+        overlay.container.style.display = 'none';
+        overlay.speaker.textContent = '';
+        overlay.text.textContent = '';
+        overlay.hint.textContent = '';
     }
 }

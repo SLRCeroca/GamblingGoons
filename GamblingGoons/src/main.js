@@ -7,6 +7,8 @@ import { getSecretSkin } from './players/SecretSkins.js';
 import { IntroSequence } from './cutscenes/IntroSequence.js';
 import { NPCManager } from './npcs/NPCManager.js';
 import { NPCSpawner } from './npcs/NPCSpawner.js';
+import { Blackjack } from './minigames/blackjack/Blackjack.js';
+import { SlotMachine } from './minigames/slots/SlotMachine.js';
 
 
 /* ==============================
@@ -47,7 +49,10 @@ const splashTexts = [
   "🤑🤑🤑🤑🤑",
   "GAMBLING GAMBLING! GOONING GOONING!",
   "Es una pena terrible, a Rojo le cayo un meteorito mientras apostaba en el blackjack.",
-  "Es una pena terrible, a Negro le pillaron robando todas las fichas en el poker."
+  "Es una pena terrible, a Negro le pillaron robando todas las fichas en el poker.",
+  "Vamos! Vas a ver mi apuesta o te vas a retirar? Es hora de decidir! Sueltalo de una vez, D'Arby!",
+  "Go AHEAD! ★Mr. Joestar★!",
+  "Si no puedes descubrir las trampas de una persona, no podrás ver su derrota."
 ];
 
 const secretSplashTexts = [
@@ -127,7 +132,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 document.body.appendChild(renderer.domElement);
 
-const scene = createWorld();
+const scene = await createWorld();
 
 /* ==============================
    JUGADORES
@@ -165,7 +170,43 @@ const clock = new THREE.Clock();
 
 let splitScreen = null;
 let npcManager = null;
+let blackjack = null;
+let slotMachine = null;
 let gameStarted = false;
+
+/* ==============================
+   ESTADO GLOBAL DE LA PARTIDA
+================================ */
+
+const gameState = {
+  day: 1,
+  money: 500,
+
+  updateHUD() {
+    document.getElementById('hud-day-value').textContent =
+      this.day;
+
+    document.getElementById('hud-money-value').textContent =
+      `${this.money.toLocaleString('es-ES')}$`;
+  },
+
+  addMoney(amount) {
+    this.money += amount;
+    this.updateHUD();
+  },
+
+  setMoney(amount) {
+    this.money = amount;
+    this.updateHUD();
+  },
+
+  setDay(day) {
+    this.day = day;
+    this.updateHUD();
+  }
+};
+
+gameState.updateHUD();
 
 /* ==============================
    REFERENCIAS DEL MENÚ
@@ -302,7 +343,7 @@ async function startGame(solo = false) {
     console.log('Goon settings:', goonSettings);
 
     customizationScreen.classList.add('screen-hidden');
-    
+
     npcManager = new NPCManager({
       renderer,
       splitScreen,
@@ -316,6 +357,49 @@ async function startGame(solo = false) {
     const npcSpawner = new NPCSpawner(npcManager);
 
     await npcSpawner.spawnDay(1);
+
+    blackjack = new Blackjack({
+      scene,
+      splitScreen,
+      players: [player1, player2],
+      npcManager,
+      gameState
+    });
+
+    await blackjack.load();
+
+    slotMachine = new SlotMachine({
+      scene,
+      splitScreen,
+      players: [player1, player2],
+      npcManager,
+      gameState,
+
+      position: new THREE.Vector3(0, -0.5, 4),
+      rotation: 0,
+      scale: 0.05,
+
+      interactionWidth: 1.5,
+      interactionDepth: 1.2,
+
+      debugHitbox: true,
+
+      cameraDistance: 1.7,
+      cameraHeightOffset: 0.15,
+      cameraHorizontalOffset: 0,
+      cameraVerticalOffset: 0,
+    });
+
+    await slotMachine.load();
+
+    // Inicializar los valores de la partida.
+    gameState.day = 1;
+    gameState.money = 500;
+    gameState.updateHUD();
+
+    // Mostrar la interfaz.
+    document.getElementById('game-hud')
+      .classList.remove('hud-hidden');
 
     clock.getDelta();
     gameStarted = true;
@@ -355,13 +439,21 @@ function animate() {
 
   const deltaTime = Math.min(clock.getDelta(), 0.05);
 
+  // Actualizar movimiento de los jugadores.
   player1.update(deltaTime);
 
   if (!splitScreen.renderSolo) {
     player2.update(deltaTime);
   }
 
+  // Los juegos tiene prioridad al comprobar la interacción.
+  blackjack?.update(deltaTime);
+  slotMachine?.update(deltaTime);
+
+  // Después se actualizan los NPCs.
   npcManager?.update();
+
+  // Renderizar al final, con las cámaras ya actualizadas.
   splitScreen.render();
 }
 
