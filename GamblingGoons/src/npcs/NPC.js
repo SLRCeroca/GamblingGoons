@@ -7,6 +7,8 @@ export class NPC {
         name,
         modelPath,
         position,
+        lookAt = null,
+        rotationOffset = Math.PI,
         dialogues,
         interactionRadius = 3
     }) {
@@ -18,6 +20,8 @@ export class NPC {
             position.y ?? 0,
             position.z
         );
+        this.lookAt = lookAt;
+        this.rotationOffset = rotationOffset;
         this.dialogues = dialogues;
         this.interactionRadius = interactionRadius;
 
@@ -49,6 +53,17 @@ export class NPC {
         this.model.position.y -= finalBox.min.y;
 
         this.model.position.add(this.position);
+
+        if (this.lookAt) {
+            const target = new THREE.Vector3(
+                this.lookAt.x,
+                this.model.position.y,
+                this.lookAt.z
+            );
+
+            this.model.lookAt(target);
+            this.model.rotateY(this.rotationOffset);
+        }
 
         this.model.traverse((object) => {
             if (object.isMesh) {

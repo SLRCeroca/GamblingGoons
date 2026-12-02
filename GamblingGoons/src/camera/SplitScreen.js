@@ -13,8 +13,17 @@ export class SplitScreen {
 
         this.camera1.layers.enable(1);
         this.camera2.layers.enable(1);
-        
+
         this.cameraOffset = new THREE.Vector3(6, 8, 6);
+
+        this.cameraTargetHeight = 1.2;
+        this.cameraCollisionPadding = 0.35;
+
+        this.cameraRaycaster = new THREE.Raycaster();
+        this.cameraCollisionObjects = [];
+
+        this.refreshCameraCollisionObjects();
+
         this.renderSolo = false;
         this.cameraOverrides = {
             1: null,
@@ -34,12 +43,75 @@ export class SplitScreen {
         return new THREE.PerspectiveCamera(50, 1, 0.1, 1000);
     }
 
+    refreshCameraCollisionObjects() {
+        this.cameraCollisionObjects = [];
+
+        const casino = this.scene.getObjectByName('CasinoMap');
+
+        if (!casino) {
+            console.warn('[CAMERA] No se ha encontrado CasinoMap.');
+            return;
+        }
+
+        this.cameraCollisionObjects.push(casino);
+        console.log('[CAMERA] Colisiones del mapa registradas.');
+    }
+
+    getCollisionSafeCameraPosition(target, desiredPosition) {
+        const direction = new THREE.Vector3()
+            .subVectors(desiredPosition, target);
+
+        const desiredDistance = direction.length();
+
+        if (desiredDistance <= 0) {
+            return desiredPosition;
+        }
+
+        direction.normalize();
+
+        this.cameraRaycaster.set(target, direction);
+        this.cameraRaycaster.near = 0;
+        this.cameraRaycaster.far = desiredDistance;
+
+        const intersections = this.cameraRaycaster.intersectObjects(
+            this.cameraCollisionObjects,
+            true
+        );
+
+        if (intersections.length === 0) {
+            return desiredPosition;
+        }
+
+        const hit = intersections[0];
+
+        const safeDistance = Math.max(
+            0.25,
+            hit.distance - this.cameraCollisionPadding
+        );
+
+        return target.clone().addScaledVector(direction, safeDistance);
+    }
+
     updateCamera(camera, player) {
         if (!player.model) return;
 
-        const target = player.getPosition();
+        const playerPosition = player.getPosition();
 
-        camera.position.copy(target).add(this.cameraOffset);
+        // Punto hacia el que mira la cámara, a la altura del torso.
+        const target = playerPosition.clone();
+        target.y += this.cameraTargetHeight;
+
+        // Posición habitual de la cámara.
+        const desiredPosition = playerPosition.clone()
+            .add(this.cameraOffset);
+
+        // Ajustar la cámara si hay una pared entre ella y el jugador.
+        const safePosition = this.getCollisionSafeCameraPosition(
+            target,
+            desiredPosition
+        );
+
+        camera.position.copy(safePosition);
         camera.lookAt(target);
     }
 

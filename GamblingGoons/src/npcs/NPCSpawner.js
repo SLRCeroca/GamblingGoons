@@ -21,16 +21,15 @@ export class NPCSpawner {
     }
 
     async spawnDay(day) {
+        // Retirar únicamente los NPCs generados por este spawner.
         for (const npc of this.spawnedNPCs) {
             npc.model?.parent?.remove(npc.model);
         }
 
-        const previousIds = new Set(
-            this.spawnedNPCs.map(npc => npc.id)
-        );
+        const previousNPCs = new Set(this.spawnedNPCs);
 
         this.npcManager.npcs = this.npcManager.npcs.filter(
-            npc => !previousIds.has(npc.id)
+            npc => !previousNPCs.has(npc)
         );
 
         this.spawnedNPCs = [];
@@ -41,26 +40,72 @@ export class NPCSpawner {
             position: { ...data.position }
         }));
 
-        // Barajar las posiciones reservadas para NPCs aleatorios.
-        const availablePositions = [...this.spawnPositions];
+        const occupiedPositions = [
+            ...selectedNPCs.map(npc => npc.position)
+        ];
 
-        availablePositions.sort(() => Math.random() - 0.5);
+        const isPositionOccupied = position => {
+            return occupiedPositions.some(occupied =>
+                occupied.x === position.x &&
+                occupied.z === position.z
+            );
+        };
 
-        // Cada NPC aleatorio tiene una probabilidad independiente.
+        const availablePositions = [...this.spawnPositions]
+            .sort(() => Math.random() - 0.5);
+
+        // Generar NPCs aleatorios.
         for (const data of randomNPCs) {
             if (Math.random() >= data.spawnChance) continue;
 
-            // Si no quedan posiciones, no aparece este NPC.
-            const position = availablePositions.pop();
-            if (!position) break;
+            // NPC con posiciones personalizadas.
+            if (data.spawnOptions?.length) {
+                const availableOptions = data.spawnOptions.filter(
+                    option => !isPositionOccupied(option.position)
+                );
+
+                if (availableOptions.length === 0) continue;
+
+                const selectedOption = availableOptions[
+                    Math.floor(Math.random() * availableOptions.length)
+                ];
+
+                const position = { ...selectedOption.position };
+
+                occupiedPositions.push(position);
+
+                selectedNPCs.push({
+                    ...data,
+                    position,
+                    lookAt: selectedOption.lookAt
+                        ? { ...selectedOption.lookAt }
+                        : null
+                });
+
+                continue;
+            }
+
+            // NPC con posiciones generales.
+            const availableIndex = availablePositions.findIndex(
+                position => !isPositionOccupied(position)
+            );
+
+            if (availableIndex === -1) continue;
+
+            const position = availablePositions.splice(
+                availableIndex,
+                1
+            )[0];
+
+            occupiedPositions.push({ ...position });
 
             selectedNPCs.push({
                 ...data,
-                position: { x: position.x, z: position.z }
+                position: { ...position }
             });
         }
 
-        // Registrar los NPCs seleccionados.
+        // Crear y registrar los NPCs del nuevo día.
         selectedNPCs.forEach(data => {
             const npc = new NPC(data);
 
@@ -70,8 +115,16 @@ export class NPCSpawner {
 
         await this.npcManager.load();
 
-        console.log(`NPCs generados para el día ${day}:`,
+        console.log(
+            `NPCs generados para el día ${day}:`,
             this.spawnedNPCs.map(npc => npc.name)
+        );
+
+        console.log(
+            '[NPCManager] NPCs físicos:',
+            this.npcManager.npcs.length,
+            '| Fantasmas:',
+            this.npcManager.ghosts.length
         );
     }
 }
