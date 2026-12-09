@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { SlotsGame } from './SlotsGame.js';
 import { SlotsUI } from './SlotsUI.js';
 import { SlotMachineEffects } from './SlotMachineEffects.js';
+let nextSlotMachineId = 0;
 
 export class SlotMachine {
     constructor({
@@ -12,6 +13,9 @@ export class SlotMachine {
         splitScreen,
         npcManager,
         gameState,
+
+        modelPath = '/models/Juegos/slots/Tragaperrasverde.glb',
+        machineColor = 'Verde',
 
         position = new THREE.Vector3(0, -0.5, 4),
         rotation = 0,
@@ -36,10 +40,14 @@ export class SlotMachine {
         this.splitScreen = splitScreen;
         this.npcManager = npcManager;
         this.gameState = gameState;
+        this.modelPath = modelPath;
+        this.machineColor = machineColor;
+        this.promptOwner = `slots-${nextSlotMachineId++}`;
 
         this.slotsGame = new SlotsGame({
             getMoney: () => this.gameState.money,
-            setMoney: amount => this.gameState.setMoney(amount)
+            setMoney: amount => this.gameState.setMoney(amount),
+            gameState: this.gameState
         });
 
         this.slotsUI = null;
@@ -99,11 +107,22 @@ export class SlotMachine {
     async load() {
         const loader = new GLTFLoader();
 
-        const gltf = await loader.loadAsync(
-            '/models/Juegos/slots/Tragaperrasverde.glb'
-        );
+        const gltf = await loader.loadAsync(this.modelPath);
 
         this.machine = gltf.scene;
+
+        const colorSuffix = {
+            Verde: 'Verde',
+            Rojo: 'Rojo',
+            Roja: 'Rojo',
+            Amarillo: 'Amarillo',
+            Amarilla: 'Amarillo',
+            Azul: 'Azul',
+            Morado: 'Morado',
+            Morada: 'Morado'
+        };
+
+        const partColor = colorSuffix[this.machineColor] ?? this.machineColor;
 
         this.machine.scale.setScalar(this.scale);
         this.machine.position.copy(this.position);
@@ -112,9 +131,10 @@ export class SlotMachine {
         // Ocultar la pantalla independientemente del color.
         const screenNames = [
             'pantallaVerde',
-            'pantallaRoja',
+            'pantallaRojo',
             'pantallaAzul',
-            'pantallaAmarilla'
+            'pantallaAmarillo',
+            'pantallaMorado'
         ];
 
         for (const name of screenNames) {
@@ -138,9 +158,9 @@ export class SlotMachine {
         this.machine.updateMatrixWorld(true);
 
         const animatedParts = [
-            'bolaPalancaVerde',
-            'manillaVerde',
-            'botonVerde'
+            `bolaPalanca${partColor}`,
+            `manilla${partColor}`,
+            `boton${partColor}`
         ];
 
         for (const name of animatedParts) {
@@ -253,7 +273,10 @@ export class SlotMachine {
         console.log('Posición:', this.position);
         console.log('Zona de interacción:', this.interactionPosition);
 
-        this.effects = new SlotMachineEffects(this.machine, 'Verde');
+        this.effects = new SlotMachineEffects(
+            this.machine,
+            partColor
+        );
         this.effects.setScreenOn(false);
     }
 
@@ -286,14 +309,14 @@ export class SlotMachine {
                 text: '¿Quieres probar suerte?',
                 hint: `${key}: JUGAR`
             },
-            'slots'
+            this.promptOwner
         );
     }
 
     hideInteractionPrompt(playerNumber) {
         this.npcManager.clearExternalPrompt(
             playerNumber,
-            'slots'
+            this.promptOwner
         );
     }
 

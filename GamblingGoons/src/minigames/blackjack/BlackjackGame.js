@@ -116,11 +116,13 @@ export class BlackjackGame {
                 this.dealerPosition
             );
 
-            // Ocultar provisionalmente la segunda carta de la banca.
             if (dealerSecondCard) {
                 this.hiddenDealerCard = dealerSecondCard;
                 dealerSecondCard.setVisible(false);
             }
+
+            // Registrar la mano una vez completado el reparto inicial.
+            this.gameState?.recordBlackjackStart?.(this.bet);
 
             this.printHands();
 
@@ -400,6 +402,12 @@ export class BlackjackGame {
         }
 
         this.updateMoney(this.getMoney() + payout);
+
+        this.gameState?.recordBlackjackResult?.(
+            result,
+            this.bet,
+            payout
+        );
 
         console.log('Resultado:', result);
         console.log('Premio:', payout);

@@ -37,6 +37,8 @@ export class SlotsUI {
 
         this.spinButton = null;
 
+        this.rulesModal = null;
+
         this.keyboard = null;
     }
 
@@ -48,6 +50,7 @@ export class SlotsUI {
         this.container.className = this.isSolo
             ? 'slots-ui slots-ui-solo'
             : 'slots-ui slots-ui-split';
+        this.container.dataset.playerNumber = String(this.playerNumber);
 
         const left = this.isSolo
             ? '50%'
@@ -141,6 +144,7 @@ export class SlotsUI {
 
     showBetting() {
         this.create();
+        this.closeRules();
         this.clearReelAnimations();
         this.container.replaceChildren();
 
@@ -182,7 +186,7 @@ export class SlotsUI {
 
                 if (
                     !Number.isInteger(amount) ||
-                    amount <= 8 ||
+                    amount < 8 ||
                     amount > this.getMoney()
                 ) {
                     return;
@@ -286,6 +290,7 @@ export class SlotsUI {
             exitButton
         );
 
+        this.addRulesButton(panel);
         this.container.appendChild(panel);
 
         this.keyboard?.refresh();
@@ -325,6 +330,7 @@ export class SlotsUI {
 
     showGame() {
         this.create();
+        this.closeRules();
         this.clearReelAnimations();
         this.container.replaceChildren();
 
@@ -377,6 +383,7 @@ export class SlotsUI {
             exitButton
         );
 
+        this.addRulesButton(panel);
         this.container.appendChild(panel);
 
         this.keyboard?.refresh();
@@ -384,6 +391,7 @@ export class SlotsUI {
 
     showResult(result) {
         this.create();
+        this.closeRules();
         this.clearReelAnimations();
 
         this.container.replaceChildren();
@@ -542,6 +550,7 @@ export class SlotsUI {
             panel.appendChild(bonusMessage);
         }
 
+        this.addRulesButton(panel);
         this.container.appendChild(panel);
 
         this.keyboard?.refresh();
@@ -697,4 +706,182 @@ export class SlotsUI {
         this.reelElements = [];
         this.spinButton = null;
     }
+
+
+    addRulesButton(panel) {
+        const button = this.createButton(
+            'REGLAS',
+            () => this.showRules()
+        );
+
+        button.classList.add('slots-rules-button');
+        panel.appendChild(button);
+    }
+
+    showRules() {
+        if (this.rulesModal) return;
+
+        const overlay = document.createElement('div');
+
+        overlay.dataset.uiModal = 'true';
+        overlay.dataset.playerNumber = String(this.playerNumber);
+
+        const overlayLeft = this.isSolo
+            ? '0'
+            : this.playerNumber === 1
+                ? '0'
+                : '50%';
+
+        Object.assign(overlay.style, {
+            position: 'fixed',
+            top: '0',
+            left: overlayLeft,
+            right: 'auto',
+            bottom: '0',
+            width: this.isSolo ? '100%' : '50%',
+            height: '100vh',
+            zIndex: '100000',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+            boxSizing: 'border-box',
+            background: 'rgba(0, 0, 0, 0.82)'
+        });
+
+        const modal = document.createElement('div');
+
+        Object.assign(modal.style, {
+            width: '100%',
+            maxWidth: '650px',
+            maxHeight: '90%',
+            overflowY: 'auto',
+            padding: '24px',
+            boxSizing: 'border-box',
+            background: '#171717',
+            color: '#fff',
+            border: '2px solid #d6a83c',
+            borderRadius: '12px',
+            fontFamily: 'inherit'
+        });
+
+        const title = document.createElement('h2');
+        title.textContent = 'REGLAS DE LUCKY SLOTS';
+
+        const description = document.createElement('p');
+        description.textContent =
+            'Consigue tríos de símbolos en cualquiera de las ocho líneas para ganar premios.';
+
+        const sections = [
+            {
+                title: 'CÓMO JUGAR',
+                text:
+                    'La máquina tiene 3 rodillos y 3 filas. ' +
+                    'Se juegan 8 líneas simultáneas: 3 horizontales, ' +
+                    '3 verticales y 2 diagonales. ' +
+                    'Tu apuesta total se divide entre las 8 líneas. ' +
+                    'Cada línea ganadora paga según su propio multiplicador.'
+            },
+            {
+                title: 'SÍMBOLOS Y PREMIOS',
+                text:
+                    '🍒 Cerezas: x7\n' +
+                    '🍋 Limón: x9\n' +
+                    '🍇 Uvas: x12\n' +
+                    '🔔 Campana: x18\n' +
+                    '💎 Diamante: x35\n' +
+                    '⭐ Tres Wild: 50\n' +
+                    '7️⃣ Siete: x100\n' +
+                    '👑 Tres coronas: Jackpot'
+            },
+            {
+                title: 'SÍMBOLOS ESPECIALES',
+                text:
+                    '⭐ WILD: sustituye a cualquier símbolo normal. ' +
+                    'Tres Wild en una línea pagan x200.\n\n' +
+                    '🎰 SCATTER: consigue 3 o más en cualquier posición ' +
+                    'para recibir 5 tiradas gratis. No concede más ' +
+                    'tiradas gratis durante una tirada gratis.\n\n' +
+                    '👑 JACKPOT: tres coronas en una línea ganan el ' +
+                    'Jackpot acumulado. Se cobra una sola vez por tirada.'
+            },
+            {
+                title: 'JACKPOT',
+                text:
+                    'El Jackpot empieza en 1.000 $. Cada apuesta normal ' +
+                    'añade un 4 % de su importe al bote. Cuando alguien ' +
+                    'lo gana, vuelve a empezar en 1.000 $.'
+            },
+            {
+                title: 'PROBABILIDAD DE APARICIÓN',
+                text:
+                    'Probabilidad por cada casilla individual:\n\n' +
+                    '🍒 Cerezas: 24,74 %\n' +
+                    '🍋 Limón: 20,62 %\n' +
+                    '🍇 Uvas: 16,49 %\n' +
+                    '🔔 Campana: 13,40 %\n' +
+                    '💎 Diamante: 9,28 %\n' +
+                    '7️⃣ Siete: 6,19 %\n' +
+                    '⭐ Wild: 4,64 %\n' +
+                    '🎰 Scatter: 4,12 %\n' +
+                    '👑 Jackpot: 0,52 %\n\n' +
+                    'Estas cifras representan la probabilidad de aparición ' +
+                    'de cada símbolo en una casilla, no la probabilidad ' +
+                    'de ganar un premio.'
+            }
+        ];
+
+        sections.forEach(section => {
+            const heading = document.createElement('h3');
+            heading.textContent = section.title;
+
+            Object.assign(heading.style, {
+                color: '#e6bd55',
+                marginTop: '22px',
+                marginBottom: '8px'
+            });
+
+            const paragraph = document.createElement('p');
+            paragraph.textContent = section.text;
+
+            Object.assign(paragraph.style, {
+                whiteSpace: 'pre-line',
+                lineHeight: '1.6',
+                margin: '0'
+            });
+
+            modal.append(heading, paragraph);
+        });
+
+        const closeButton = this.createButton(
+            'CERRAR',
+            () => this.closeRules(),
+            'slots-primary'
+        );
+
+        Object.assign(closeButton.style, {
+            display: 'block',
+            margin: '24px auto 0'
+        });
+
+        modal.append(title, description);
+        modal.appendChild(closeButton);
+
+        overlay.appendChild(modal);
+        document.body.appendChild(overlay);
+
+        this.rulesModal = overlay;
+
+        this.keyboard?.refresh();
+    }
+
+    closeRules() {
+        if (!this.rulesModal) return;
+
+        this.rulesModal.remove();
+        this.rulesModal = null;
+
+        this.keyboard?.refresh();
+    }
+
 }

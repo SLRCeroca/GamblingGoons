@@ -23,6 +23,8 @@ export class BlackjackUI {
         this.selectedBet = 50;
         this.container = null;
         this.keyboard = null;
+
+        this.rulesModal = null;
     }
 
     create() {
@@ -33,6 +35,8 @@ export class BlackjackUI {
         this.container.className = this.isSolo
             ? 'blackjack-ui blackjack-ui-solo'
             : 'blackjack-ui blackjack-ui-split';
+
+        this.container.dataset.playerNumber = String(this.playerNumber);
 
         const left = this.isSolo
             ? '50%'
@@ -98,6 +102,7 @@ export class BlackjackUI {
 
     showBetting() {
         this.create();
+        this.closeRules();
         this.container.replaceChildren();
 
         this.selectedBet = 50;
@@ -239,6 +244,7 @@ export class BlackjackUI {
             disclaimer
         );
 
+        this.addRulesButton(panel);
         this.container.appendChild(panel);
 
         this.keyboard?.refresh();
@@ -250,6 +256,7 @@ export class BlackjackUI {
         hiddenDealerCard = false
     }) {
         this.create();
+        this.closeRules();
         this.container.replaceChildren();
 
         const panel = document.createElement('div');
@@ -292,6 +299,7 @@ export class BlackjackUI {
             this.createDisclaimer()
         );
 
+        this.addRulesButton(panel);
         this.container.appendChild(panel);
 
         this.keyboard?.refresh();
@@ -303,6 +311,7 @@ export class BlackjackUI {
         dealerScore
     }) {
         this.create();
+        this.closeRules();
         this.container.replaceChildren();
 
         const panel = document.createElement('div');
@@ -321,8 +330,10 @@ export class BlackjackUI {
             'blackjack-primary'
         );
 
+        this.addRulesButton(panel);
         panel.append(title, scores, exitButton);
         this.container.appendChild(panel);
+    
 
         this.keyboard?.refresh();
     }
@@ -332,8 +343,151 @@ export class BlackjackUI {
 
         this.keyboard?.destroy();
         this.keyboard = null;
-
+        this.closeRules();
         this.container.remove();
         this.container = null;
+    }
+
+    addRulesButton(panel) {
+        panel.style.position = 'relative';
+
+        const button = this.createButton(
+            'REGLAS',
+            () => this.showRules(),
+            'blackjack-rules-button'
+        );
+
+        Object.assign(button.style, {
+            position: 'absolute',
+            top: '8px',
+            right: '8px',
+            zIndex: '2',
+            fontSize: '12px',
+            padding: '6px 10px',
+            minWidth: 'auto'
+        });
+
+        panel.appendChild(button);
+    }
+
+    showRules() {
+        if (!this.container || this.rulesModal) return;
+
+        const overlay = document.createElement('div');
+
+        overlay.dataset.uiModal = 'true';
+        overlay.dataset.playerNumber = String(this.playerNumber);
+
+        const overlayLeft = this.isSolo
+            ? '0'
+            : this.playerNumber === 1
+                ? '0'
+                : '50%';
+
+        Object.assign(overlay.style, {
+            position: 'fixed',
+            top: '0',
+            left: overlayLeft,
+            right: 'auto',
+            bottom: '0',
+            width: this.isSolo ? '100%' : '50%',
+            zIndex: '100000',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+            boxSizing: 'border-box',
+            background: 'rgba(0, 0, 0, 0.82)'
+        });
+
+        const modal = document.createElement('div');
+
+        Object.assign(modal.style, {
+            width: '100%',
+            maxWidth: '420px',
+            maxHeight: '85vh',
+            overflowY: 'auto',
+            boxSizing: 'border-box',
+            padding: '22px',
+            borderRadius: '12px',
+            background: '#171717',
+            border: '2px solid #d6a83c',
+            color: '#fff',
+            textAlign: 'left',
+            boxShadow: '0 12px 40px rgba(0,0,0,0.6)'
+        });
+
+        const title = document.createElement('h2');
+        title.textContent = 'REGLAS DEL BLACKJACK';
+
+        const sections = [
+            {
+                title: '1. OBJETIVO',
+                text: 'Consigue una puntuación lo más cercana posible a 21, sin superarla. Tu objetivo es superar la puntuación de la banca.'
+            },
+            {
+                title: '2. VALOR DE LAS CARTAS',
+                text: 'Las cartas del 2 al 10 valen su número. J, Q y K valen 10. El AS vale 11.'
+            },
+            {
+                title: '3. TUS ACCIONES',
+                text: 'PEDIR CARTA: recibes otra carta y aumenta tu puntuación. PLANTARSE: terminas tu turno y mantienes tu puntuación actual.'
+            },
+            {
+                title: '4. CÓMO SE PIERDE',
+                text: 'Si superas los 21 puntos, te pasas y pierdes la mano.'
+            },
+            {
+                title: '5. APUESTA',
+                text: 'La apuesta se descuenta al comenzar la partida. Si abandonas una mano antes de terminarla, pierdes tu apuesta.'
+            }
+        ];
+
+        modal.appendChild(title);
+
+        sections.forEach(section => {
+            const heading = document.createElement('h3');
+            heading.textContent = section.title;
+
+            const paragraph = document.createElement('p');
+            paragraph.textContent = section.text;
+
+            modal.append(heading, paragraph);
+        });
+
+        const closeButton = this.createButton(
+            'CERRAR',
+            () => this.closeRules(),
+            'blackjack-primary'
+        );
+
+        Object.assign(closeButton.style, {
+            display: 'block',
+            width: '100%',
+            marginTop: '18px'
+        });
+
+        modal.appendChild(closeButton);
+        overlay.appendChild(modal);
+
+        overlay.addEventListener('click', event => {
+            if (event.target === overlay) {
+                this.closeRules();
+            }
+        });
+
+        this.rulesModal = overlay;
+        document.body.appendChild(overlay);
+
+        this.keyboard?.refresh();
+    }
+
+    closeRules() {
+        if (!this.rulesModal) return;
+
+        this.rulesModal.remove();
+        this.rulesModal = null;
+
+        this.keyboard?.refresh();
     }
 }

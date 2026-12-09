@@ -4,49 +4,17 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 export async function createWorld() {
     const scene = new THREE.Scene();
-
     scene.background = new THREE.Color(0x202630);
 
-    // Cargar mapa del casino.
     const loader = new GLTFLoader();
 
     try {
-        const gltf = await loader.loadAsync(
-            '/models/Mapa/CASINO.glb'
-        );
-
+        const gltf = await loader.loadAsync('/models/Mapa/CASINO.glb');
         const casino = gltf.scene;
 
-
-        casino.updateMatrixWorld(true);
-
-        casino.traverse(object => {
-            if (!object.isMesh) return;
-
-            const box = new THREE.Box3().setFromObject(object);
-            const size = box.getSize(new THREE.Vector3());
-
-            // Mostrar solamente superficies grandes y relativamente horizontales.
-            if (size.x > 20 && size.z > 20 && size.y < 3) {
-                console.log('[CASINO SUPERFICIE]', {
-                    nombre: object.name,
-                    dimensiones: size.toArray(),
-                    alturaMinima: box.min.y,
-                    alturaMaxima: box.max.y,
-                    centro: box.getCenter(new THREE.Vector3()).toArray()
-                });
-            }
-        });
-
-
         casino.name = 'CasinoMap';
-        // Reducir el mapa al 10% de su tamaño original.
         casino.scale.setScalar(0.08);
-
-        // Alinear el suelo del casino con Y = 0.
         casino.position.y += 5.871095;
-
-        casino.updateMatrixWorld(true);
 
         casino.traverse(object => {
             if (object.isMesh) {
@@ -56,6 +24,57 @@ export async function createWorld() {
         });
 
         scene.add(casino);
+        casino.updateMatrixWorld(true);
+
+        // Objetos del mapa que deben bloquear el movimiento.
+        const collisionNames = [
+            'mesa',
+            'maquinaInutil',
+            'latasSospechosas',
+            ...Array.from({ length: 10 }, (_, i) => `tabu${i + 1}`)
+        ];
+
+        scene.userData.staticColliders = [];
+
+        for (const name of collisionNames) {
+            const object = casino.getObjectByName(name);
+
+            if (!object) {
+                console.warn(`[COLISIONES] No encontrado: ${name}`);
+                continue;
+            }
+
+            const box = new THREE.Box3().setFromObject(object);
+
+            if (box.isEmpty()) {
+                console.warn(`[COLISIONES] Caja vacía: ${name}`);
+                continue;
+            }
+
+            scene.userData.staticColliders.push({
+                minX: box.min.x,
+                maxX: box.max.x,
+                minZ: box.min.z,
+                maxZ: box.max.z,
+                name
+            });
+
+            console.log(`[COLISIONES] Registrado: ${name}`, {
+                minX: box.min.x,
+                maxX: box.max.x,
+                minZ: box.min.z,
+                maxZ: box.max.z
+            });
+        }
+
+        console.log(
+            `[COLISIONES] Total de objetos registrados: ${scene.userData.staticColliders.length}`
+        );
+
+        scene.userData.worldBounds = {
+            minX: -12.756,
+            maxX: 12.483
+        };
 
         console.log('Mapa del casino cargado correctamente.');
 
@@ -64,24 +83,19 @@ export async function createWorld() {
         throw error;
     }
 
-    // Iluminación ambiental.
     const hemisphereLight = new THREE.HemisphereLight(
         0xffffff,
         0x424958,
         2
     );
-
     scene.add(hemisphereLight);
 
-    // Luz principal.
     const directionalLight = new THREE.DirectionalLight(
         0xffffff,
         2.5
     );
-
     directionalLight.position.set(8, 12, 6);
-    directionalLight.castShadow = true;
-
+    directionalLight.castShadow = false;
     scene.add(directionalLight);
 
     return scene;

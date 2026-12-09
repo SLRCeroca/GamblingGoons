@@ -8,6 +8,7 @@ export class SlotsGame {
     constructor({
         getMoney,
         setMoney,
+        gameState = null,
         onUpdate = () => { },
         random = Math.random
     }) {
@@ -20,6 +21,7 @@ export class SlotsGame {
 
         this.getMoney = getMoney;
         this.setMoney = setMoney;
+        this.gameState = gameState;
         this.onUpdate = onUpdate;
         this.random = random;
 
@@ -76,7 +78,7 @@ export class SlotsGame {
         if (ids.every(id => id === 'wild')) {
             return {
                 type: 'win',
-                multiplier: 200,
+                multiplier: 50,
                 matchCount: 3,
                 symbol: this.getSymbol('wild')
             };
@@ -216,6 +218,13 @@ export class SlotsGame {
             bet: this.currentBet
         };
 
+        this.gameState?.recordSlotSpinStart?.({
+            bet: this.currentBet,
+            isFreeSpin
+        });
+
+        this.notifyUpdate();
+
         this.notifyUpdate();
 
         return {
@@ -290,7 +299,13 @@ export class SlotsGame {
             balance: this.getBalance()
         };
 
+        this.gameState?.recordSlotSpinResult?.(result);
+
         this.pendingSpin = null;
+
+        this.notifyUpdate();
+
+        return result;
 
         this.notifyUpdate();
 

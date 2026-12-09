@@ -6,6 +6,7 @@ export class SlotMachineEffects {
         this.machine = machine;
         this.color = color;
 
+        // Cada modelo utiliza los mismos nombres, con el sufijo de su color.
         this.parts = {
             leverBall: machine.getObjectByName(`bolaPalanca${color}`),
             lever: machine.getObjectByName(`manilla${color}`),
@@ -16,7 +17,6 @@ export class SlotMachineEffects {
         this.original = {};
         this.animation = null;
 
-        // Valores ajustables para la animación.
         this.config = {
             leverAngle: -0.65,
             leverAxis: 'x',
@@ -27,10 +27,16 @@ export class SlotMachineEffects {
             screenIntensity: 2.5
         };
 
-        this.leverPivot = null;
         this.buttonOriginalPosition = null;
 
         this.prepare();
+
+        console.log(`[SLOTS ${color}] Piezas encontradas:`, {
+            palanca: !!this.parts.lever,
+            bola: !!this.parts.leverBall,
+            boton: !!this.parts.button,
+            pantalla: !!this.parts.screen
+        });
     }
 
     prepare() {
@@ -56,29 +62,24 @@ export class SlotMachineEffects {
     prepareScreen(screen) {
         this.original.screenMaterials = [];
 
-        const meshes = [];
+        // traverse incluye también al propio objeto, evitando procesarlo dos veces.
+        screen.traverse(object => {
+            if (!object.isMesh || !object.material) return;
 
-        if (screen.isMesh) meshes.push(screen);
-
-        screen.traverse?.(object => {
-            if (object.isMesh) meshes.push(object);
-        });
-
-        for (const mesh of meshes) {
-            const originalMaterials = Array.isArray(mesh.material)
-                ? mesh.material
-                : [mesh.material];
+            const originalMaterials = Array.isArray(object.material)
+                ? object.material
+                : [object.material];
 
             const clonedMaterials = originalMaterials.map(material => {
                 const clone = material.clone();
 
                 this.original.screenMaterials.push({
-                    mesh,
+                    mesh: object,
                     original: material,
                     clone
                 });
 
-                if ('emissive' in clone) {
+                if (clone.emissive) {
                     clone.emissive.set(this.config.screenColor);
                     clone.emissiveIntensity = 0;
                 }
@@ -86,15 +87,15 @@ export class SlotMachineEffects {
                 return clone;
             });
 
-            mesh.material = Array.isArray(mesh.material)
+            object.material = Array.isArray(object.material)
                 ? clonedMaterials
                 : clonedMaterials[0];
-        }
+        });
     }
 
     setScreenOn(enabled) {
         for (const item of this.original.screenMaterials || []) {
-            if ('emissive' in item.clone) {
+            if (item.clone.emissive) {
                 item.clone.emissiveIntensity = enabled
                     ? this.config.screenIntensity
                     : 0;
@@ -105,11 +106,13 @@ export class SlotMachineEffects {
     startLever() {
         if (this.animation) return;
 
-        const lever = this.parts.lever;
-        const ball = this.parts.leverBall;
+        const { lever, leverBall } = this.parts;
 
-        if (!lever || !ball) {
-            console.warn('[SLOTS] No se encontraron las piezas de la palanca.');
+        if (!lever || !leverBall) {
+            console.warn(
+                `[SLOTS ${this.color}] No se puede animar la palanca. ` +
+                `Faltan bolaPalanca${this.color} o manilla${this.color}.`
+            );
             return;
         }
 
@@ -176,27 +179,23 @@ export class SlotMachineEffects {
             phase === 'down' ? progress : 1 - progress
         );
 
-        const lever = this.parts.lever;
-        const ball = this.parts.leverBall;
-
+        const { lever, leverBall } = this.parts;
         const axis = this.config.leverAxis;
 
         lever.rotation.copy(this.original.leverRotation);
-        ball.rotation.copy(this.original.leverBallRotation);
+        leverBall.rotation.copy(this.original.leverBallRotation);
 
         lever.rotation[axis] += angle;
-        ball.rotation[axis] += angle;
+        leverBall.rotation[axis] += angle;
     }
 
     updateButton(progress, phase) {
         const button = this.parts.button;
         if (!button) return;
 
-        const distance = this.config.buttonDistance;
-
         const movement = phase === 'down'
-            ? distance * progress
-            : distance * (1 - progress);
+            ? this.config.buttonDistance * progress
+            : this.config.buttonDistance * (1 - progress);
 
         button.position.copy(this.buttonOriginalPosition);
         button.position.y -= movement;
@@ -204,7 +203,10 @@ export class SlotMachineEffects {
 
     resetAnimation(type) {
         if (type === 'lever') {
-            this.parts.lever.rotation.copy(this.original.leverRotation);
+            this.parts.lever.rotation.copy(
+                this.original.leverRotation
+            );
+
             this.parts.leverBall.rotation.copy(
                 this.original.leverBallRotation
             );
@@ -230,7 +232,9 @@ export class SlotMachineEffects {
         }
 
         if (this.parts.lever) {
-            this.parts.lever.rotation.copy(this.original.leverRotation);
+            this.parts.lever.rotation.copy(
+                this.original.leverRotation
+            );
         }
 
         if (this.parts.leverBall) {
@@ -240,7 +244,11 @@ export class SlotMachineEffects {
         }
 
         if (this.parts.button) {
-            this.parts.button.position.copy(this.buttonOriginalPosition);
+            this.parts.button.position.copy(
+                this.buttonOriginalPosition
+            );
         }
+
+        this.animation = null;
     }
 }

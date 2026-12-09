@@ -3,13 +3,16 @@ import * as THREE from 'three';
 import { createWorld } from './world/World.js';
 import { Player1 } from './players/Player1.js';
 import { SplitScreen } from './camera/SplitScreen.js';
-import { getSecretSkin } from './players/SecretSkins.js';
 import { IntroSequence } from './cutscenes/IntroSequence.js';
 import { NPCManager } from './npcs/NPCManager.js';
 import { NPCSpawner } from './npcs/NPCSpawner.js';
 import { Blackjack } from './minigames/blackjack/Blackjack.js';
 import { SlotMachine } from './minigames/slots/SlotMachine.js';
-
+import { Craps } from './minigames/dice/Craps.js';
+import {
+  getSecretSkin,
+  getSecretSkinName
+} from './players/SecretSkins.js';
 
 /* ==============================
    PRONOMBRES DISPONIBLES
@@ -52,7 +55,8 @@ const splashTexts = [
   "Es una pena terrible, a Negro le pillaron robando todas las fichas en el poker.",
   "Vamos! Vas a ver mi apuesta o te vas a retirar? Es hora de decidir! Sueltalo de una vez, D'Arby!",
   "Go AHEAD! ★Mr. Joestar★!",
-  "Si no puedes descubrir las trampas de una persona, no podrás ver su derrota."
+  "Si no puedes descubrir las trampas de una persona, no podrás ver su derrota.",
+  "Eres el hombre con la suerte de 1 en 5,000,000,000!",
 ];
 
 const secretSplashTexts = [
@@ -63,6 +67,7 @@ const secretSplashTexts = [
   "Porque no pruebas el nombre: BOSSMAN?",
   "Porque no pruebas el nombre: GAMBLER?",
   "Porque no pruebas el nombre: PLACEHOLDER?",
+  "Porque no pruebas el nombre: SPIN?",
   "Algun dia me encontraran muerto en un casino.",
 ];
 
@@ -170,24 +175,59 @@ const clock = new THREE.Clock();
 
 let splitScreen = null;
 let npcManager = null;
-let blackjack = null;
-let slotMachine = null;
+let blackjackTables = [];
+let slotMachinesLoaded = [];
+let crapsTables = [];
 let gameStarted = false;
 
 /* ==============================
    ESTADO GLOBAL DE LA PARTIDA
 ================================ */
 
+function createStats() {
+  return {
+    blackjack: {
+      gamesPlayed: 0,
+      wagered: 0,
+      returned: 0,
+      wins: 0,
+      losses: 0,
+      draws: 0,
+      biggestBet: 0,
+      biggestPrize: 0
+    },
+
+    slots: {
+      spins: 0,
+      wagered: 0,
+      returned: 0,
+      wins: 0,
+      losses: 0,
+      jackpots: 0,
+      jackpotWon: 0,
+      freeSpinsAwarded: 0,
+      freeSpinsUsed: 0,
+      biggestBet: 0,
+      biggestPrize: 0
+    }
+  };
+}
+
+
 const gameState = {
+  MAX_DAYS: 7,
+
   day: 1,
   money: 500,
 
+  dailyStats: createStats(),
+  totalStats: createStats(),
+
   updateHUD() {
-    document.getElementById('hud-day-value').textContent =
-      this.day;
+    document.getElementById('hud-day-value').textContent = this.day;
 
     document.getElementById('hud-money-value').textContent =
-      `${this.money.toLocaleString('es-ES')}$`;
+      `${this.money.toLocaleString('es-ES')}$ / ${this.getDailyQuota().toLocaleString('es-ES')}$`;
   },
 
   addMoney(amount) {
@@ -201,8 +241,108 @@ const gameState = {
   },
 
   setDay(day) {
-    this.day = day;
+    this.day = Math.min(this.MAX_DAYS, Math.max(1, day));
     this.updateHUD();
+  },
+
+  getDailyQuota() {
+    const baseQuota = 750;
+    const growth = 1.35;
+
+    return Math.ceil(
+      (baseQuota * Math.pow(growth, this.day - 1)) / 50
+    ) * 50;
+  },
+
+  // El resto de tus métodos de estadísticas permanece igual.
+
+
+  // =====================================
+  // REGISTRO DE ESTADÍSTICAS
+  // =====================================
+
+  updateStats(callback) {
+    callback(this.dailyStats);
+    callback(this.totalStats);
+  },
+
+  recordBlackjackStart(bet) {
+    this.updateStats(stats => {
+      const blackjack = stats.blackjack;
+
+      blackjack.gamesPlayed++;
+      blackjack.wagered += bet;
+      blackjack.biggestBet = Math.max(
+        blackjack.biggestBet,
+        bet
+      );
+    });
+  },
+
+  recordBlackjackResult(result, bet, payout) {
+    this.updateStats(stats => {
+      const blackjack = stats.blackjack;
+
+      blackjack.returned += payout;
+      blackjack.biggestPrize = Math.max(
+        blackjack.biggestPrize,
+        payout
+      );
+
+      if (result === 'player' || result === 'blackjack') {
+        blackjack.wins++;
+      } else if (result === 'draw') {
+        blackjack.draws++;
+      } else {
+        blackjack.losses++;
+      }
+    });
+  },
+
+  recordSlotSpinStart({ bet, isFreeSpin }) {
+    this.updateStats(stats => {
+      const slots = stats.slots;
+
+      slots.spins++;
+
+      if (isFreeSpin) {
+        slots.freeSpinsUsed++;
+      } else {
+        slots.wagered += bet;
+        slots.biggestBet = Math.max(
+          slots.biggestBet,
+          bet
+        );
+      }
+    });
+  },
+
+  recordSlotSpinResult(result) {
+    this.updateStats(stats => {
+      const slots = stats.slots;
+
+      slots.returned += result.winAmount;
+
+      if (result.winAmount > 0) {
+        slots.wins++;
+      } else {
+        slots.losses++;
+      }
+
+      slots.jackpots += result.jackpotHit ? 1 : 0;
+      slots.jackpotWon += result.jackpotWon;
+
+      slots.freeSpinsAwarded += result.freeSpinsAwarded;
+
+      slots.biggestPrize = Math.max(
+        slots.biggestPrize,
+        result.winAmount
+      );
+    });
+  },
+
+  resetDailyStats() {
+    this.dailyStats = createStats();
   }
 };
 
@@ -227,6 +367,8 @@ const pronouns1Select = document.getElementById('goon1-pronouns');
 const pronouns2Select = document.getElementById('goon2-pronouns');
 
 const errorMessage = document.getElementById('customization-error');
+
+let npcSpawner = null;
 
 
 /* ==============================
@@ -294,8 +436,8 @@ async function startGame(solo = false) {
   const name2 = document.getElementById('goon2-name').value.trim()
     || 'Negro';
 
-  goonSettings[0].name = name1;
-  goonSettings[1].name = name2;
+  goonSettings[0].name = getSecretSkinName(name1);
+  goonSettings[1].name = getSecretSkinName(name2);
 
   // Activar las skins secretas según el nombre de cada jugador.
   goonSettings[0].secretSkin = getSecretSkin(name1);
@@ -344,58 +486,154 @@ async function startGame(solo = false) {
 
     customizationScreen.classList.add('screen-hidden');
 
+    gameState.day = 1;
+    gameState.money = 500;
+    gameState.updateHUD();
+
     npcManager = new NPCManager({
       renderer,
       splitScreen,
       players: [player1, player2],
-      playerSettings: goonSettings
+      playerSettings: goonSettings,
+      gameState
     });
 
     player1.npcManager = npcManager;
     player2.npcManager = npcManager;
 
-    const npcSpawner = new NPCSpawner(npcManager);
+    npcSpawner = new NPCSpawner(npcManager);
+
+    npcManager.setDaySystem({
+      gameState,
+      npcSpawner
+    });
 
     await npcSpawner.spawnDay(1);
 
-    blackjack = new Blackjack({
-      scene,
-      splitScreen,
-      players: [player1, player2],
-      npcManager,
-      gameState
+    blackjackTables = [];
+
+    const blackjackPositions = [
+      new THREE.Vector3(5.5, 0, -12),
+      new THREE.Vector3(5.5, 0, -8.5),
+      new THREE.Vector3(5.5, 0, -5)
+    ];
+
+    for (const position of blackjackPositions) {
+      const table = new Blackjack({
+        scene,
+        splitScreen,
+        players: [player1, player2],
+        npcManager,
+        gameState,
+
+        position,
+        rotation: 0,
+        scale: 0.03,
+
+        // El jugador interactúa desde el lado +X.
+        interactionFront: new THREE.Vector3(1, 0, 0),
+
+        interactionWidth: 1.5,
+        interactionDepth: 1.2,
+        interactionGap: 0.15,
+
+        dealerModelPath: '/models/Personajes/crupieres.glb',
+        dealerOffset: 0.35,
+
+        debugHitbox: true
+      });
+
+      await table.load();
+      blackjackTables.push(table);
+    }
+
+    slotMachinesLoaded = [];
+
+    const slotColors = [
+      { color: 'Amarillo', model: 'Tragaperrasamarilla.glb' },
+      { color: 'Morado', model: 'Tragaperrasmorada.glb' },
+      { color: 'Verde', model: 'Tragaperrasverde.glb' },
+      { color: 'Rojo', model: 'Tragaperrasroja.glb' },
+      { color: 'Amarillo', model: 'Tragaperrasamarilla.glb' }
+    ];
+
+    const slotMachines = [];
+
+    // Primera fila: delante.
+    slotColors.forEach((slot, index) => {
+      slotMachines.push({
+        ...slot,
+        position: new THREE.Vector3(-3.3 + index * 1.9, 2, 12),
+        rotation: 0
+      });
     });
 
-    await blackjack.load();
-
-    slotMachine = new SlotMachine({
-      scene,
-      splitScreen,
-      players: [player1, player2],
-      npcManager,
-      gameState,
-
-      position: new THREE.Vector3(0, -0.5, 4),
-      rotation: 0,
-      scale: 0.05,
-
-      interactionWidth: 1.5,
-      interactionDepth: 1.2,
-
-      debugHitbox: true,
-
-      cameraDistance: 1.7,
-      cameraHeightOffset: 0.15,
-      cameraHorizontalOffset: 0,
-      cameraVerticalOffset: 0,
+    // Segunda fila: detrás, mirando en sentido contrario.
+    slotColors.forEach((slot, index) => {
+      slotMachines.push({
+        ...slot,
+        position: new THREE.Vector3(-3.3 + index * 1.9, 2, 9.2),
+        rotation: Math.PI
+      });
     });
 
-    await slotMachine.load();
+    for (const config of slotMachines) {
+      const machine = new SlotMachine({
+        scene,
+        splitScreen,
+        players: [player1, player2],
+        npcManager,
+        gameState,
 
-    // Inicializar los valores de la partida.
-    gameState.day = 1;
-    gameState.money = 500;
-    gameState.updateHUD();
+        modelPath: `/models/Juegos/slots/${config.model}`,
+        machineColor: config.color,
+
+        position: config.position,
+        rotation: config.rotation,
+        scale: 0.05,
+
+        interactionWidth: 1.5,
+        interactionDepth: 1.2,
+
+        debugHitbox: true,
+
+        cameraDistance: 1.7,
+        cameraHeightOffset: 0.15,
+        cameraHorizontalOffset: 0,
+        cameraVerticalOffset: 0
+      });
+
+      await machine.load();
+      slotMachinesLoaded.push(machine);
+    }
+
+    crapsTables = [
+      new Craps({
+        scene,
+        splitScreen,
+        players: [player1, player2],
+        npcManager,
+        gameState,
+        position: new THREE.Vector3(-3.756, 0.295, -14.42),
+        rotation: 0,
+        scale: 0.10
+      }),
+
+      new Craps({
+        scene,
+        splitScreen,
+        players: [player1, player2],
+        npcManager,
+        gameState,
+        position: new THREE.Vector3(-8, 0.295, -14.42), 
+        rotation: 0,
+        scale: 0.10
+      })
+    ];
+
+    for (const table of crapsTables) {
+      await table.load();
+    }
 
     // Mostrar la interfaz.
     document.getElementById('game-hud')
@@ -447,8 +685,15 @@ function animate() {
   }
 
   // Los juegos tiene prioridad al comprobar la interacción.
-  blackjack?.update(deltaTime);
-  slotMachine?.update(deltaTime);
+  blackjackTables.forEach(table => {
+    table.update(deltaTime);
+  });
+  slotMachinesLoaded.forEach(machine => {
+    machine.update(deltaTime);
+  });
+  for (const table of crapsTables) {
+    table.update(deltaTime);
+  }
 
   // Después se actualizan los NPCs.
   npcManager?.update();

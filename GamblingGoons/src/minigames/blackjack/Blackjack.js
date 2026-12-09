@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BlackjackGame } from './BlackjackGame.js';
 import { BlackjackUI } from './BlackjackUI.js';
+let nextBlackjackId = 0;
 
 export class Blackjack {
     constructor({
@@ -10,6 +11,8 @@ export class Blackjack {
         players,
         npcManager,
         gameState,
+        dealerModelPath = '/models/Personajes/crupieres.glb',
+        dealerOffset = 0.35,
 
         position = new THREE.Vector3(4, -0.5, 0),
         rotation = 0,
@@ -33,6 +36,11 @@ export class Blackjack {
         this.gameState = gameState;
         this.game = null;
         this.ui = null;
+        this.dealerModelPath = dealerModelPath;
+        this.dealerOffset = dealerOffset;
+
+        this.dealer = null;
+        this.promptOwner = `blackjack-${nextBlackjackId++}`;
 
 
         this.table = null;
@@ -100,10 +108,8 @@ export class Blackjack {
         });
 
         this.scene.add(this.table);
-
         this.table.updateMatrixWorld(true);
 
-        // Obtener las dimensiones reales del modelo.
         const box = new THREE.Box3().setFromObject(this.table);
 
         const size = new THREE.Vector3();
@@ -112,35 +118,41 @@ export class Blackjack {
         box.getSize(size);
         box.getCenter(center);
 
-        // Registrar la colisión física de la mesa.
+        // Ajustar la mesa al suelo del casino.
+        const floorY = 0.295;
+        this.table.position.y += floorY - box.min.y;
+        this.table.updateMatrixWorld(true);
+
+        const finalBox = new THREE.Box3().setFromObject(this.table);
+
+        finalBox.getSize(size);
+        finalBox.getCenter(center);
+
+        // Colisión física de la mesa.
         this.tableCollider = {
-            minX: box.min.x,
-            maxX: box.max.x,
-            minZ: box.min.z,
-            maxZ: box.max.z
+            minX: finalBox.min.x,
+            maxX: finalBox.max.x,
+            minZ: finalBox.min.z,
+            maxZ: finalBox.max.z
         };
 
         for (const player of this.players) {
             player.addStaticCollider(this.tableCollider);
         }
 
-        // Obtener los ejes reales de la mesa después de rotarla.
-        // Normalizar la dirección frontal.
+        // Orientación de la zona de interacción.
         this.interactionFront.normalize();
 
-        // Calcular el eje lateral perpendicular.
         this.interactionRight.set(
             this.interactionFront.z,
             0,
             -this.interactionFront.x
         ).normalize();
 
-        // Proyección de las dimensiones de la caja sobre el frente.
         const halfFront =
             Math.abs(this.interactionFront.x) * size.x / 2 +
             Math.abs(this.interactionFront.z) * size.z / 2;
 
-        // Colocar la zona delante de la mesa.
         this.interactionPosition.copy(center);
 
         this.interactionPosition.addScaledVector(
@@ -149,9 +161,21 @@ export class Blackjack {
             this.interactionDepth / 2
         );
 
-        this.interactionPosition.y = 0;
+        this.interactionPosition.y = floorY;
 
-        // Crear hitbox visible para depuración.
+        // Crear croupier detrás de la mesa.
+        const dealerPosition = center.clone();
+
+        dealerPosition.addScaledVector(
+            this.interactionFront,
+            -(halfFront + this.dealerOffset)
+        );
+
+        dealerPosition.y = floorY;
+
+        await this.loadDealer(dealerPosition);
+
+        // Hitbox de interacción.
         if (this.debugHitbox) {
             const geometry = new THREE.BoxGeometry(
                 this.interactionWidth,
@@ -175,8 +199,8 @@ export class Blackjack {
                 this.interactionPosition
             );
 
-            this.hitboxHelper.position.y = 0.035;
-            // Orientar el rectángulo hacia el mismo frente que la mesa.
+            this.hitboxHelper.position.y = floorY + 0.035;
+
             this.hitboxHelper.rotation.y = Math.atan2(
                 this.interactionFront.x,
                 this.interactionFront.z
@@ -186,9 +210,56 @@ export class Blackjack {
         }
 
         console.log('Mesa de Blackjack cargada.');
-        console.log('Dimensiones:', size);
-        console.log('Posición de interacción:', this.interactionPosition);
-        console.log('Rotación:', this.tableRotation);
+        console.log('Posición:', this.table.position);
+        console.log('Croupier:', this.dealer.position);
+        console.log('Interacción:', this.interactionPosition);
+    }
+
+    async loadDealer(position) {
+        const loader = new GLTFLoader();
+
+        const gltf = await loader.loadAsync(
+            this.dealerModelPath
+        );
+
+        this.dealer = gltf.scene;
+
+        // Escalar el croupier a 2 unidades de altura.
+        const initialBox = new THREE.Box3().setFromObject(this.dealer);
+        const initialSize = initialBox.getSize(new THREE.Vector3());
+
+        if (initialSize.y > 0) {
+            this.dealer.scale.multiplyScalar(2 / initialSize.y);
+        }
+
+        // Centrar el modelo.
+        const scaledBox = new THREE.Box3().setFromObject(this.dealer);
+        const scaledCenter = scaledBox.getCenter(new THREE.Vector3());
+
+        this.dealer.position.x -= scaledCenter.x;
+        this.dealer.position.z -= scaledCenter.z;
+
+        // Apoyarlo sobre el suelo.
+        const finalBox = new THREE.Box3().setFromObject(this.dealer);
+        this.dealer.position.y -= finalBox.min.y;
+
+        // Colocarlo detrás de la mesa.
+        this.dealer.position.add(position);
+
+        // Orientarlo hacia la zona donde se coloca el jugador.
+        this.dealer.rotation.y = Math.atan2(
+            this.interactionFront.x,
+            this.interactionFront.z
+        );
+
+        this.dealer.traverse(object => {
+            if (object.isMesh) {
+                object.castShadow = true;
+                object.receiveShadow = true;
+            }
+        });
+
+        this.scene.add(this.dealer);
     }
 
     isPlayerNear(player) {
@@ -335,7 +406,7 @@ export class Blackjack {
                 text: '¿Te apetece probar suerte?',
                 hint: `${key}: JUGAR`
             },
-            'blackjack'
+            this.promptOwner
         );
     }
 
@@ -343,13 +414,13 @@ export class Blackjack {
         if (playerNumber !== undefined) {
             this.npcManager.clearExternalPrompt(
                 playerNumber,
-                'blackjack'
+                this.promptOwner
             );
             return;
         }
 
-        this.npcManager.clearExternalPrompt(1, 'blackjack');
-        this.npcManager.clearExternalPrompt(2, 'blackjack');
+        this.npcManager.clearExternalPrompt(1, this.promptOwner);
+        this.npcManager.clearExternalPrompt(2, this.promptOwner);
     }
 
 
