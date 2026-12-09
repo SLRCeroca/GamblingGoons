@@ -97,13 +97,24 @@ export class NPCManager {
         });
 
         container.innerHTML = `
-            <div class="npc-dialogue-speaker"
-                style="font-weight:900;color:#ffd166;margin-bottom:8px"></div>
-            <div class="npc-dialogue-text"
-                style="font-size:16px;line-height:1.45"></div>
-            <div class="npc-dialogue-hint"
-                style="font-size:11px;color:#ccc;margin-top:12px"></div>
-        `;
+    <div class="npc-dialogue-speaker"
+        style="font-weight:900;color:#ffd166;margin-bottom:8px"></div>
+
+    <div class="npc-dialogue-text"
+        style="font-size:16px;line-height:1.45"></div>
+
+    <div class="npc-dialogue-options"
+        style="
+            display:none;
+            flex-direction:column;
+            gap:7px;
+            margin-top:14px;
+        ">
+    </div>
+
+    <div class="npc-dialogue-hint"
+        style="font-size:11px;color:#ccc;margin-top:12px"></div>
+`;
 
         document.body.appendChild(container);
 
@@ -111,6 +122,7 @@ export class NPCManager {
             container,
             speaker: container.querySelector('.npc-dialogue-speaker'),
             text: container.querySelector('.npc-dialogue-text'),
+            options: container.querySelector('.npc-dialogue-options'),
             hint: container.querySelector('.npc-dialogue-hint')
         };
     }
@@ -130,6 +142,8 @@ export class NPCManager {
         overlay.container.style.display = 'none';
         overlay.speaker.textContent = '';
         overlay.text.textContent = '';
+        overlay.options.style.display = 'none';
+        overlay.options.innerHTML = '';
         overlay.hint.textContent = '';
     }
 
@@ -232,10 +246,14 @@ export class NPCManager {
         const session = {
             npc,
             view,
+            phase: 'intro',
             lineIndex: 0,
+            responseLines: [],
+            selectedOptionIndex: 0,
             typing: false,
             characterIndex: 0,
-            timer: null
+            timer: null,
+            fullText: ''
         };
 
         this.sessions[playerNumber] = session;
@@ -262,15 +280,43 @@ export class NPCManager {
         const session = this.sessions[playerNumber];
         if (!session) return;
 
-        const lines = session.npc.dialogues;
-        const line = lines[session.lineIndex];
+        let lines;
 
+        if (session.phase === 'intro') {
+            lines = session.npc.dialogues;
+        } else if (session.phase === 'response') {
+            lines = session.responseLines;
+        } else {
+            return;
+        }
+
+        const line = lines?.[session.lineIndex];
+
+        // Se han terminado las líneas de esta fase.
         if (!line) {
+            clearInterval(session.timer);
+
+            if (
+                session.phase === 'intro' &&
+                session.npc.dialogueOptions?.length
+            ) {
+                this.showChoices(playerNumber);
+                return;
+            }
+
+            if (session.phase === 'response') {
+                this.showChoices(playerNumber);
+                return;
+            }
+
             this.endDialogue(playerNumber);
             return;
         }
 
         const overlay = this.prompts[playerNumber];
+
+        overlay.options.style.display = 'none';
+        overlay.options.innerHTML = '';
 
         overlay.speaker.textContent =
             line.speaker === 'PLAYER'
@@ -308,9 +354,123 @@ export class NPCManager {
         }, 24);
     }
 
+    showChoices(playerNumber) {
+        const session = this.sessions[playerNumber];
+        if (!session) return;
+
+        const options = session.npc.dialogueOptions;
+
+        if (!options?.length) {
+            this.endDialogue(playerNumber);
+            return;
+        }
+
+        clearInterval(session.timer);
+
+        session.phase = 'choices';
+        session.typing = false;
+        session.lineIndex = 0;
+        session.selectedOptionIndex = 0;
+
+        const overlay = this.prompts[playerNumber];
+
+        overlay.speaker.textContent = session.npc.name;
+        overlay.text.textContent = '';
+        overlay.options.style.display = 'flex';
+
+        this.renderChoices(playerNumber);
+
+        overlay.hint.textContent =
+            playerNumber === 1
+                ? 'W / S: ELEGIR   ·   E: HABLAR   ·   Q: SALIR'
+                : '↑ / ↓: ELEGIR   ·   I: HABLAR   ·   O: SALIR';
+    }
+
+    renderChoices(playerNumber) {
+        const session = this.sessions[playerNumber];
+        if (!session || session.phase !== 'choices') return;
+
+        const overlay = this.prompts[playerNumber];
+        const options = session.npc.dialogueOptions;
+
+        overlay.options.innerHTML = '';
+
+        options.forEach((option, index) => {
+            const selected = index === session.selectedOptionIndex;
+
+            const element = document.createElement('div');
+
+            element.textContent =
+                `${selected ? '▶ ' : '   '}${option.text}`;
+
+            Object.assign(element.style, {
+                padding: '7px 10px',
+                borderRadius: '4px',
+                background: selected
+                    ? 'rgba(255,209,102,.2)'
+                    : 'rgba(255,255,255,.05)',
+                color: selected ? '#ffd166' : '#ddd',
+                fontWeight: selected ? 'bold' : 'normal',
+                fontSize: '14px',
+                lineHeight: '1.4'
+            });
+
+            overlay.options.appendChild(element);
+        });
+    }
+
+    moveChoiceSelection(playerNumber, direction) {
+        const session = this.sessions[playerNumber];
+        if (!session || session.phase !== 'choices') return;
+
+        const options = session.npc.dialogueOptions;
+        if (!options?.length) return;
+
+        session.selectedOptionIndex += direction;
+
+        // Navegación circular.
+        if (session.selectedOptionIndex < 0) {
+            session.selectedOptionIndex = options.length - 1;
+        }
+
+        if (session.selectedOptionIndex >= options.length) {
+            session.selectedOptionIndex = 0;
+        }
+
+        this.renderChoices(playerNumber);
+    }
+
+    selectDialogueOption(playerNumber) {
+        const session = this.sessions[playerNumber];
+        if (!session || session.phase !== 'choices') return;
+
+        const option =
+            session.npc.dialogueOptions[session.selectedOptionIndex];
+
+        if (!option) return;
+
+        if (!Array.isArray(option.response) || !option.response.length) {
+            console.warn(
+                `[DIÁLOGO] La opción "${option.text}" no tiene respuesta.`
+            );
+            return;
+        }
+
+        session.phase = 'response';
+        session.responseLines = option.response;
+        session.lineIndex = 0;
+
+        this.showLine(playerNumber);
+    }
+
     advanceDialogue(playerNumber) {
         const session = this.sessions[playerNumber];
         if (!session) return;
+
+        if (session.phase === 'choices') {
+            this.selectDialogueOption(playerNumber);
+            return;
+        }
 
         if (session.typing) {
             clearInterval(session.timer);
@@ -367,7 +527,7 @@ export class NPCManager {
         const money = this.gameState.money;
         const progress = Math.min(100, (money / quota) * 100);
         const remaining = Math.max(0, quota - money);
-        const canLeave = money >= quota;
+        const canLeave = true;
 
         const container = document.createElement('div');
 
@@ -454,9 +614,9 @@ export class NPCManager {
 
         const progressText = document.createElement('div');
 
-        progressText.textContent = canLeave
-            ? '¡CUOTA ALCANZADA! Ya puedes abandonar el casino.'
-            : `Te faltan ${formatMoney(remaining)} para alcanzar la cuota.`;
+        progressText.textContent = money >= quota
+            ? '¡CUOTA SUPERADA!'
+            : 'Puedes abandonar el casino cuando quieras.';
 
         Object.assign(progressText.style, {
             fontSize: '13px',
@@ -580,9 +740,6 @@ export class NPCManager {
 
     voteNextDay(playerNumber) {
         if (this.changingDay || this.daySummary || this.ending) return;
-
-        // Comprobar de nuevo la cuota por seguridad.
-        if (this.gameState.money < this.gameState.getDailyQuota()) return;
 
         this.dayVotes[playerNumber] = true;
 
@@ -894,6 +1051,16 @@ export class NPCManager {
                     continue;
                 }
 
+                if (session.phase === 'choices') {
+                    if (player.consumeAction('up')) {
+                        this.moveChoiceSelection(playerNumber, -1);
+                    }
+
+                    if (player.consumeAction('down')) {
+                        this.moveChoiceSelection(playerNumber, 1);
+                    }
+                }
+
                 if (player.consumeAction('confirm')) {
                     this.advanceDialogue(playerNumber);
                 }
@@ -965,7 +1132,7 @@ export class NPCManager {
         this.endDialogue(1);
         this.endDialogue(2);
         this.endingOverlay?.remove();
-        this.endingOverlay = null; ds
+        this.endingOverlay = null;
 
         for (const playerNumber of [1, 2]) {
             this.closeDayMenu(playerNumber);

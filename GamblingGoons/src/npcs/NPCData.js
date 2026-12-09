@@ -22,10 +22,10 @@ export const habitualNPCs = [
         name: 'Luigi',
         modelPath: '/models/Personajes/Croupier(Luigi).glb',
         interactionRadius: 5,
-        position: { x: -9.442, z: -0.629},
+        position: { x: -9.442, z: -0.629 },
         lookAt: { x: -1, z: 0.630 },
         rotationOffset: 0,
-        dialogues:[
+        dialogues: [
             {
                 speaker: 'Luigi',
                 text: "Muy buenas, paisanos! Que bueno volver a veros por aqui."
@@ -42,8 +42,52 @@ export const habitualNPCs = [
                 speaker: 'Luigi',
                 text: "Bueno, igualmente mucha suerte en las mesas!"
             }
-
-        ]
+        ],
+        dialogueOptions: [
+            {
+                text: '¿Qué lleva el Champiñón Verde?',
+                response: [
+                    {
+                        speaker: 'Luigi',
+                        text: '¡Ah, mi especialidad! Es una receta que llevo mucho tiempo perfeccionando.'
+                    },
+                    {
+                        speaker: 'Luigi',
+                        text: 'Tiene un toque de champiñón, un poco de lima y un ingrediente secreto.'
+                    },
+                    {
+                        speaker: 'Luigi',
+                        text: '¡Pero no pienso revelar mis secretos tan fácilmente!'
+                    }
+                ]
+            },
+            {
+                text: '¿Eres el dueño de este casino?',
+                response: [
+                    {
+                        speaker: 'Luigi',
+                        text: '¡Ja, ja! No exactamente, paisano.'
+                    },
+                    {
+                        speaker: 'Luigi',
+                        text: 'Digamos que tengo mis contactos por aquí y que conozco bastante bien este lugar.'
+                    }
+                ]
+            },
+            {
+                text: '¿Qué opinas de los jugadores de aquí?',
+                response: [
+                    {
+                        speaker: 'Luigi',
+                        text: '¡Hay de todo! Algunos vienen a divertirse y otros creen que pueden vencer a la suerte.'
+                    },
+                    {
+                        speaker: 'Luigi',
+                        text: 'Aunque, entre nosotros, la casa siempre tiene algún as bajo la manga.'
+                    }
+                ]
+            }
+        ],
     },
     {
         id: 'Dice',
@@ -52,7 +96,7 @@ export const habitualNPCs = [
         interactionRadius: 1.5,
         position: { x: -11.2, z: -12.6 },
         lookAt: { x: 0, z: 0 },
-        rotationOffset: Math.PI /4,
+        rotationOffset: Math.PI / 4,
         dialogues: [
             {
                 speaker: 'Emperor Dice',
@@ -111,8 +155,8 @@ export const randomNPCs = [
                 lookAt: { x: 6.496, z: -7.755 }
             },
             {
-            position: { x: 0, z: 17 },
-            lookAt: { x: 0, z: 0 }
+                position: { x: 0, z: 17 },
+                lookAt: { x: 0, z: 0 }
             }
         ],
 
@@ -137,6 +181,71 @@ export const randomNPCs = [
             {
                 speaker: 'W.D GOONSTER',
                 text: '❄︎☟︎✋︎💧︎ 🕈︎✌︎💧︎ ⚐︎🕆︎☼︎ ☝︎✌︎💣︎👌︎☹︎✋︎☠︎☝︎ ☝︎⚐︎⚐︎☠︎💧︎🖳︎ 👍︎✌︎💧︎✋︎☠︎⚐︎ ☠︎✋︎☝︎☟︎❄︎✏︎✏︎✏︎.'
+            }
+        ],
+        dialogueOptions: [
+            {
+                text: 'Khe?',   
+                response: [
+                    {
+                        speaker: 'W.D GOONSTER',
+                        text: 'Juega mi deltarune'
+                    },
+                ]
+            }
+        ]
+    },
+    {
+        id: 'Unscrew',
+        name: 'Withered Bonnie',
+        modelPath: '/models/Personajes/witheredBonnie.glb',
+        interactionRadius: 1.5,
+        spawnChance: 100,
+
+        spawnOptions: [
+            {
+                position: { x: -6.3, z: 4.4 },
+                lookAt: { x: -6.2, z: 4.4 }
+            },
+            {
+                position: { x: -11.5, z: 6.9 },
+                lookAt: { x: -10.5, z: 7.9 }
+            },
+            {
+                position: { x: -6.496, z: -7.755 },
+                lookAt: { x: 6.496, z: -7.755 }
+            },
+            {
+                position: { x: 0, z: 17 },
+                lookAt: { x: 0, z: 0 }
+            }
+        ],
+
+        rotationOffset: 0,
+        dialogues: [
+            {
+                speaker: 'Withered Bonnie',
+                text: '¿Que es estas nueva prision?'
+            },
+            {
+                speaker: 'Withered Bonnie',
+                text: '¿Estoy yo atrapado o quizas lo estas tu?'
+            },
+            {
+                speaker: 'Withered Bonnie',
+                text: 'Quizas seamos los dos...'
+            },
+            {
+                speaker: 'Withered Bonnie',
+                text: '...'
+            },
+            {
+                speaker: 'Withered Bonnie',
+                text: 'Le hice unscrew a la maquina esa de la esquina y desde ahi no ha funcionado...'
+            },
+            {
+                speaker: 'Withered Bonnie',
+                text: '¿Si le hago unscrew a la tragaperras, crees que nos sale jackpot?'
             }
         ]
     }

@@ -8,6 +8,7 @@ import { NPCManager } from './npcs/NPCManager.js';
 import { NPCSpawner } from './npcs/NPCSpawner.js';
 import { Blackjack } from './minigames/blackjack/Blackjack.js';
 import { SlotMachine } from './minigames/slots/SlotMachine.js';
+import { Craps } from './minigames/dice/Craps.js';
 import {
   getSecretSkin,
   getSecretSkinName
@@ -176,6 +177,7 @@ let splitScreen = null;
 let npcManager = null;
 let blackjackTables = [];
 let slotMachinesLoaded = [];
+let crapsTables = [];
 let gameStarted = false;
 
 /* ==============================
@@ -605,6 +607,34 @@ async function startGame(solo = false) {
       slotMachinesLoaded.push(machine);
     }
 
+    crapsTables = [
+      new Craps({
+        scene,
+        splitScreen,
+        players: [player1, player2],
+        npcManager,
+        gameState,
+        position: new THREE.Vector3(-3.756, 0.295, -14.42),
+        rotation: 0,
+        scale: 0.10
+      }),
+
+      new Craps({
+        scene,
+        splitScreen,
+        players: [player1, player2],
+        npcManager,
+        gameState,
+        position: new THREE.Vector3(-8, 0.295, -14.42), 
+        rotation: 0,
+        scale: 0.10
+      })
+    ];
+
+    for (const table of crapsTables) {
+      await table.load();
+    }
+
     // Mostrar la interfaz.
     document.getElementById('game-hud')
       .classList.remove('hud-hidden');
@@ -661,6 +691,9 @@ function animate() {
   slotMachinesLoaded.forEach(machine => {
     machine.update(deltaTime);
   });
+  for (const table of crapsTables) {
+    table.update(deltaTime);
+  }
 
   // Después se actualizan los NPCs.
   npcManager?.update();

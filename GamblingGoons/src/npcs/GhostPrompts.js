@@ -47,7 +47,7 @@ export const ghostPrompts = [
             0.506
         ),
 
-        interactionRadius: 1.5,
+        interactionRadius: 2.5,
 
         canInteract(player) {
             const playerPosition = player.getPosition();

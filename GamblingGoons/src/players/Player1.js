@@ -11,7 +11,7 @@ export class Player1 {
 
         this.model = null;
         this.camera = null;
-        // Transparencia dinámica cuando la cámara se acerca.
+
         this.cameraTransparency = {
             startDistance: 1.2,
             fullDistance: 2.2,
@@ -21,6 +21,7 @@ export class Player1 {
 
         this.currentOpacity = 1;
         this.transparencyMaterials = [];
+
         this.speed = 5;
         this.npcManager = null;
         this.collisionRadius = 0.4;
@@ -34,18 +35,17 @@ export class Player1 {
             ? { toggleCollisions: 'F6', logPosition: 'F7' }
             : { toggleCollisions: 'F8', logPosition: 'F9' };
 
-        // Permite pausar a este jugador sin detener al otro.
         this.movementEnabled = true;
 
-        // Acciones pendientes para consumir desde el sistema de juego.
         this.actions = {
             confirm: false,
             cancel: false,
+            up: false,
+            down: false,
             left: false,
             right: false
         };
 
-        // Límites del casino.
         this.minX = -12.35;
         this.maxX = 12.08;
         this.minZ = -18;
@@ -60,6 +60,15 @@ export class Player1 {
                 element instanceof HTMLTextAreaElement ||
                 element instanceof HTMLSelectElement ||
                 element?.isContentEditable;
+        };
+
+        // Comprueba si hay una interfaz de minijuego abierta.
+        this.isGameUIOpen = () => {
+            return Boolean(
+                document.querySelector(
+                    `.blackjack-ui[data-player-number="${this.playerNumber}"]`
+                )
+            );
         };
 
         this.clearKeys = () => {
@@ -77,9 +86,14 @@ export class Player1 {
 
             if (!isPlayerKey) return;
 
+            // La navegación de la UI tiene prioridad sobre el jugador.
+            if (this.isGameUIOpen()) {
+                this.clearKeys();
+                return;
+            }
+
             event.preventDefault();
 
-            // Evitar que mantener una tecla pulsada genere acciones repetidas.
             const justPressed = !this.keys[key];
             this.keys[key] = true;
 
@@ -92,7 +106,15 @@ export class Player1 {
             if (key === this.controls.cancel) {
                 this.actions.cancel = true;
             }
-            
+
+            if (key === this.controls.forward) {
+                this.actions.up = true;
+            }
+
+            if (key === this.controls.backward) {
+                this.actions.down = true;
+            }
+
             if (key === this.controls.left) {
                 this.actions.left = true;
             }
@@ -106,7 +128,7 @@ export class Player1 {
             const key = event.key.toLowerCase();
             this.keys[key] = false;
 
-            if (this.isTypingInField()) {
+            if (this.isTypingInField() || this.isGameUIOpen()) {
                 this.clearKeys();
             }
         };
@@ -130,15 +152,33 @@ export class Player1 {
             this.clearActions();
         };
 
-        this.handleDebugKeyDown = this.handleDebugKeyDown.bind(this);
+        this.handleDebugKeyDown =
+            this.handleDebugKeyDown.bind(this);
 
-        window.addEventListener('keydown', this.handleKeyDown);
-        window.addEventListener('keydown', this.handleDebugKeyDown);
+        window.addEventListener(
+            'keydown',
+            this.handleKeyDown
+        );
 
-        window.addEventListener('keyup', this.handleKeyUp);
-        window.addEventListener('blur', this.handleWindowBlur);
+        window.addEventListener(
+            'keydown',
+            this.handleDebugKeyDown
+        );
 
-        document.addEventListener('focusin', this.handleFocusIn);
+        window.addEventListener(
+            'keyup',
+            this.handleKeyUp
+        );
+
+        window.addEventListener(
+            'blur',
+            this.handleWindowBlur
+        );
+
+        document.addEventListener(
+            'focusin',
+            this.handleFocusIn
+        );
     }
 
     setSkin(modelPath) {
@@ -191,8 +231,8 @@ export class Player1 {
         this.scene.add(this.model);
         this.setupCameraTransparency();
 
-        // Registrar las colisiones estáticas del mapa.
-        const worldColliders = this.scene.userData.staticColliders ?? [];
+        const worldColliders =
+            this.scene.userData.staticColliders ?? [];
 
         for (const collider of worldColliders) {
             this.addStaticCollider(collider);
@@ -263,7 +303,6 @@ export class Player1 {
             1
         );
 
-        // Suavizado de la transición.
         const eased = progress * progress * (3 - 2 * progress);
 
         const targetOpacity = THREE.MathUtils.lerp(
@@ -302,7 +341,6 @@ export class Player1 {
     setMovementEnabled(enabled) {
         this.movementEnabled = enabled;
 
-        // Al bloquear el movimiento, no dejar teclas de movimiento atascadas.
         if (!enabled) {
             for (const key of [
                 this.controls.forward,
@@ -320,12 +358,17 @@ export class Player1 {
 
         const pressed = this.actions[action];
         this.actions[action] = false;
+
         return pressed;
     }
 
     clearActions() {
         this.actions.confirm = false;
         this.actions.cancel = false;
+        this.actions.up = false;
+        this.actions.down = false;
+        this.actions.left = false;
+        this.actions.right = false;
     }
 
     addStaticCollider(collider) {
@@ -418,6 +461,13 @@ export class Player1 {
             return;
         }
 
+        // No mover al personaje mientras se usa una UI.
+        if (this.isGameUIOpen()) {
+            this.clearKeys();
+            this.clearActions();
+            return;
+        }
+
         if (!this.movementEnabled) return;
 
         let inputX = 0;
@@ -429,15 +479,20 @@ export class Player1 {
         if (this.keys[this.controls.backward]) inputZ -= 1;
 
         const forward = new THREE.Vector3();
+
         this.camera.getWorldDirection(forward);
         forward.y = 0;
         forward.normalize();
 
         const right = new THREE.Vector3()
-            .crossVectors(forward, new THREE.Vector3(0, 1, 0))
+            .crossVectors(
+                forward,
+                new THREE.Vector3(0, 1, 0)
+            )
             .normalize();
 
         const direction = new THREE.Vector3();
+
         direction.addScaledVector(forward, inputZ);
         direction.addScaledVector(right, inputX);
 
@@ -465,7 +520,10 @@ export class Player1 {
                 this.model.position.copy(nextPosition);
             }
 
-            const targetAngle = Math.atan2(direction.x, direction.z);
+            const targetAngle = Math.atan2(
+                direction.x,
+                direction.z
+            );
 
             let angleDifference =
                 targetAngle - this.model.rotation.y;
@@ -499,18 +557,36 @@ export class Player1 {
 
     getPosition() {
         if (!this.model) return this.position.clone();
+
         return this.model.position.clone();
     }
 
     dispose() {
-        window.removeEventListener('keydown', this.handleKeyDown);
-        window.removeEventListener('keyup', this.handleKeyUp);
-        window.removeEventListener('blur', this.handleWindowBlur);
-        document.removeEventListener('focusin', this.handleFocusIn);
+        window.removeEventListener(
+            'keydown',
+            this.handleKeyDown
+        );
+
+        window.removeEventListener(
+            'keyup',
+            this.handleKeyUp
+        );
+
+        window.removeEventListener(
+            'blur',
+            this.handleWindowBlur
+        );
+
+        document.removeEventListener(
+            'focusin',
+            this.handleFocusIn
+        );
+
         window.removeEventListener(
             'keydown',
             this.handleDebugKeyDown
         );
+
         this.clearKeys();
         this.clearActions();
     }

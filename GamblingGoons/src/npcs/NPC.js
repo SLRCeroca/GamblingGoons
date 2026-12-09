@@ -10,6 +10,7 @@ export class NPC {
         lookAt = null,
         rotationOffset = Math.PI,
         dialogues,
+        dialogueOptions = [],
         interactionRadius = 3
     }) {
         this.id = id;
@@ -23,6 +24,7 @@ export class NPC {
         this.lookAt = lookAt;
         this.rotationOffset = rotationOffset;
         this.dialogues = dialogues;
+        this.dialogueOptions = dialogueOptions;
         this.interactionRadius = interactionRadius;
 
         this.model = null;

@@ -78,7 +78,7 @@ export class SlotsGame {
         if (ids.every(id => id === 'wild')) {
             return {
                 type: 'win',
-                multiplier: 200,
+                multiplier: 50,
                 matchCount: 3,
                 symbol: this.getSymbol('wild')
             };
