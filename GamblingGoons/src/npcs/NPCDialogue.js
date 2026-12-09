@@ -94,10 +94,18 @@ export class NPCDialogue {
         const npcX = isSolo ? 3.0 : 2.75;
         const height = isSolo ? 3 : 2.0;
 
-        await Promise.all([
-            this.loadModel(this.playerModelPath, playerX, height, 0.25),
-            this.loadModel(this.npc.modelPath, npcX, height, -0.25)
-        ]);
+        const modelsToLoad = [
+            this.loadModel(this.playerModelPath, playerX, height, 0.25)
+        ];
+
+        // Los fantasmas no tienen modelo 3D.
+        if (!this.npc.isGhost) {
+            modelsToLoad.push(
+                this.loadModel(this.npc.modelPath, npcX, height, -0.25)
+            );
+        }
+
+        await Promise.all(modelsToLoad);
     }
 
     resize(width, height) {

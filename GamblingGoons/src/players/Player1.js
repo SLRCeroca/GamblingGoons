@@ -11,22 +11,43 @@ export class Player1 {
 
         this.model = null;
         this.camera = null;
+
+        this.cameraTransparency = {
+            startDistance: 1.2,
+            fullDistance: 2.2,
+            minOpacity: 0.2,
+            smoothing: 12
+        };
+
+        this.currentOpacity = 1;
+        this.transparencyMaterials = [];
+
         this.speed = 5;
         this.npcManager = null;
         this.collisionRadius = 0.4;
+        this.staticColliders = [];
 
-        // Permite pausar a este jugador sin detener al otro.
+        this.collisionsEnabled = true;
+
+        this.playerNumber = controls.confirm === 'e' ? 1 : 2;
+
+        this.debugControls = this.playerNumber === 1
+            ? { toggleCollisions: 'F6', logPosition: 'F7' }
+            : { toggleCollisions: 'F8', logPosition: 'F9' };
+
         this.movementEnabled = true;
 
-        // Acciones pendientes para consumir desde el sistema de juego.
         this.actions = {
             confirm: false,
-            cancel: false
+            cancel: false,
+            up: false,
+            down: false,
+            left: false,
+            right: false
         };
 
-        // Límites del escenario.
-        this.minX = -18;
-        this.maxX = 18;
+        this.minX = -12.35;
+        this.maxX = 12.08;
         this.minZ = -18;
         this.maxZ = 18;
 
@@ -39,6 +60,15 @@ export class Player1 {
                 element instanceof HTMLTextAreaElement ||
                 element instanceof HTMLSelectElement ||
                 element?.isContentEditable;
+        };
+
+        // Comprueba si hay una interfaz de minijuego abierta.
+        this.isGameUIOpen = () => {
+            return Boolean(
+                document.querySelector(
+                    `.blackjack-ui[data-player-number="${this.playerNumber}"]`
+                )
+            );
         };
 
         this.clearKeys = () => {
@@ -56,9 +86,14 @@ export class Player1 {
 
             if (!isPlayerKey) return;
 
+            // La navegación de la UI tiene prioridad sobre el jugador.
+            if (this.isGameUIOpen()) {
+                this.clearKeys();
+                return;
+            }
+
             event.preventDefault();
 
-            // Evitar que mantener una tecla pulsada genere acciones repetidas.
             const justPressed = !this.keys[key];
             this.keys[key] = true;
 
@@ -71,13 +106,29 @@ export class Player1 {
             if (key === this.controls.cancel) {
                 this.actions.cancel = true;
             }
+
+            if (key === this.controls.forward) {
+                this.actions.up = true;
+            }
+
+            if (key === this.controls.backward) {
+                this.actions.down = true;
+            }
+
+            if (key === this.controls.left) {
+                this.actions.left = true;
+            }
+
+            if (key === this.controls.right) {
+                this.actions.right = true;
+            }
         };
 
         this.handleKeyUp = (event) => {
             const key = event.key.toLowerCase();
             this.keys[key] = false;
 
-            if (this.isTypingInField()) {
+            if (this.isTypingInField() || this.isGameUIOpen()) {
                 this.clearKeys();
             }
         };
@@ -101,10 +152,33 @@ export class Player1 {
             this.clearActions();
         };
 
-        window.addEventListener('keydown', this.handleKeyDown);
-        window.addEventListener('keyup', this.handleKeyUp);
-        window.addEventListener('blur', this.handleWindowBlur);
-        document.addEventListener('focusin', this.handleFocusIn);
+        this.handleDebugKeyDown =
+            this.handleDebugKeyDown.bind(this);
+
+        window.addEventListener(
+            'keydown',
+            this.handleKeyDown
+        );
+
+        window.addEventListener(
+            'keydown',
+            this.handleDebugKeyDown
+        );
+
+        window.addEventListener(
+            'keyup',
+            this.handleKeyUp
+        );
+
+        window.addEventListener(
+            'blur',
+            this.handleWindowBlur
+        );
+
+        document.addEventListener(
+            'focusin',
+            this.handleFocusIn
+        );
     }
 
     setSkin(modelPath) {
@@ -155,6 +229,19 @@ export class Player1 {
         });
 
         this.scene.add(this.model);
+        this.setupCameraTransparency();
+
+        const worldColliders =
+            this.scene.userData.staticColliders ?? [];
+
+        for (const collider of worldColliders) {
+            this.addStaticCollider(collider);
+        }
+
+        console.log(
+            `[COLISIONES P${this.playerNumber}] ${worldColliders.length} objetos del mapa cargados.`
+        );
+
         return this.model;
     }
 
@@ -162,10 +249,98 @@ export class Player1 {
         this.camera = camera;
     }
 
+    setupCameraTransparency() {
+        this.transparencyMaterials = [];
+
+        this.model.traverse(object => {
+            if (!object.isMesh || !object.material) return;
+
+            const originalMaterials = Array.isArray(object.material)
+                ? object.material
+                : [object.material];
+
+            const clonedMaterials = originalMaterials.map(original => {
+                const material = original.clone();
+
+                this.transparencyMaterials.push({
+                    material,
+                    originalOpacity: original.opacity,
+                    originalTransparent: original.transparent,
+                    originalDepthWrite: original.depthWrite
+                });
+
+                return material;
+            });
+
+            object.material = Array.isArray(object.material)
+                ? clonedMaterials
+                : clonedMaterials[0];
+        });
+    }
+
+    updateCameraTransparency(deltaTime) {
+        if (!this.model || !this.camera) return;
+
+        const cameraPosition = new THREE.Vector3();
+        const playerPosition = new THREE.Vector3();
+
+        this.camera.getWorldPosition(cameraPosition);
+        this.model.getWorldPosition(playerPosition);
+
+        const distance = cameraPosition.distanceTo(playerPosition);
+
+        const {
+            startDistance,
+            fullDistance,
+            minOpacity,
+            smoothing
+        } = this.cameraTransparency;
+
+        const progress = THREE.MathUtils.clamp(
+            (distance - startDistance) /
+            (fullDistance - startDistance),
+            0,
+            1
+        );
+
+        const eased = progress * progress * (3 - 2 * progress);
+
+        const targetOpacity = THREE.MathUtils.lerp(
+            minOpacity,
+            1,
+            eased
+        );
+
+        this.currentOpacity +=
+            (targetOpacity - this.currentOpacity) *
+            (1 - Math.exp(-smoothing * deltaTime));
+
+        for (const item of this.transparencyMaterials) {
+            const material = item.material;
+
+            material.opacity =
+                item.originalOpacity * this.currentOpacity;
+
+            const shouldBeTransparent = this.currentOpacity < 0.999;
+
+            if (material.transparent !== (
+                shouldBeTransparent || item.originalTransparent
+            )) {
+                material.transparent =
+                    shouldBeTransparent || item.originalTransparent;
+
+                material.needsUpdate = true;
+            }
+
+            material.depthWrite = shouldBeTransparent
+                ? false
+                : item.originalDepthWrite;
+        }
+    }
+
     setMovementEnabled(enabled) {
         this.movementEnabled = enabled;
 
-        // Al bloquear el movimiento, no dejar teclas de movimiento atascadas.
         if (!enabled) {
             for (const key of [
                 this.controls.forward,
@@ -183,18 +358,111 @@ export class Player1 {
 
         const pressed = this.actions[action];
         this.actions[action] = false;
+
         return pressed;
     }
 
     clearActions() {
         this.actions.confirm = false;
         this.actions.cancel = false;
+        this.actions.up = false;
+        this.actions.down = false;
+        this.actions.left = false;
+        this.actions.right = false;
+    }
+
+    addStaticCollider(collider) {
+        this.staticColliders.push(collider);
+    }
+
+    removeStaticCollider(collider) {
+        this.staticColliders = this.staticColliders.filter(
+            item => item !== collider
+        );
+    }
+
+    collidesWithStaticObject(position) {
+        return this.staticColliders.some(collider => {
+            const closestX = THREE.MathUtils.clamp(
+                position.x,
+                collider.minX,
+                collider.maxX
+            );
+
+            const closestZ = THREE.MathUtils.clamp(
+                position.z,
+                collider.minZ,
+                collider.maxZ
+            );
+
+            const dx = position.x - closestX;
+            const dz = position.z - closestZ;
+
+            return (
+                dx * dx + dz * dz <
+                this.collisionRadius * this.collisionRadius
+            );
+        });
+    }
+
+    setCollisionsEnabled(enabled) {
+        this.collisionsEnabled = enabled;
+
+        console.log(
+            `[DEBUG P${this.playerNumber}] Colisiones: ${enabled ? 'ACTIVADAS' : 'DESACTIVADAS'
+            }`
+        );
+    }
+
+    toggleCollisions() {
+        this.setCollisionsEnabled(!this.collisionsEnabled);
+    }
+
+    debugLogPosition() {
+        const position = this.getPosition();
+
+        const coordinates = {
+            x: Number(position.x.toFixed(3)),
+            y: Number(position.y.toFixed(3)),
+            z: Number(position.z.toFixed(3))
+        };
+
+        console.log(
+            `[DEBUG P${this.playerNumber}] Posición actual:`,
+            coordinates
+        );
+
+        return coordinates;
+    }
+
+    handleDebugKeyDown(event) {
+        if (this.isTypingInField()) return;
+        if (event.repeat) return;
+
+        if (event.code === this.debugControls.toggleCollisions) {
+            event.preventDefault();
+            this.toggleCollisions();
+        }
+
+        if (event.code === this.debugControls.logPosition) {
+            event.preventDefault();
+            this.debugLogPosition();
+        }
     }
 
     update(deltaTime) {
         if (!this.model || !this.camera) return;
 
+        this.updateCameraTransparency(deltaTime);
+
         if (this.isTypingInField()) {
+            this.clearKeys();
+            this.clearActions();
+            return;
+        }
+
+        // No mover al personaje mientras se usa una UI.
+        if (this.isGameUIOpen()) {
             this.clearKeys();
             this.clearActions();
             return;
@@ -211,15 +479,20 @@ export class Player1 {
         if (this.keys[this.controls.backward]) inputZ -= 1;
 
         const forward = new THREE.Vector3();
+
         this.camera.getWorldDirection(forward);
         forward.y = 0;
         forward.normalize();
 
         const right = new THREE.Vector3()
-            .crossVectors(forward, new THREE.Vector3(0, 1, 0))
+            .crossVectors(
+                forward,
+                new THREE.Vector3(0, 1, 0)
+            )
             .normalize();
 
         const direction = new THREE.Vector3();
+
         direction.addScaledVector(forward, inputZ);
         direction.addScaledVector(right, inputX);
 
@@ -232,18 +505,25 @@ export class Player1 {
             const nextPosition = this.model.position.clone()
                 .add(movement);
 
-            const collides = this.npcManager?.npcs.some(npc => {
-                return npc.collidesWith(
-                    nextPosition,
-                    this.collisionRadius
-                );
-            });
+            const collidesWithNPC = this.collisionsEnabled &&
+                this.npcManager?.npcs.some(npc => {
+                    return npc.collidesWith(
+                        nextPosition,
+                        this.collisionRadius
+                    );
+                });
 
-            if (!collides) {
+            const collidesWithObject = this.collisionsEnabled &&
+                this.collidesWithStaticObject(nextPosition);
+
+            if (!collidesWithNPC && !collidesWithObject) {
                 this.model.position.copy(nextPosition);
             }
 
-            const targetAngle = Math.atan2(direction.x, direction.z);
+            const targetAngle = Math.atan2(
+                direction.x,
+                direction.z
+            );
 
             let angleDifference =
                 targetAngle - this.model.rotation.y;
@@ -260,29 +540,52 @@ export class Player1 {
                 (1 - Math.exp(-rotationSpeed * deltaTime));
         }
 
-        this.model.position.x = THREE.MathUtils.clamp(
-            this.model.position.x,
-            this.minX,
-            this.maxX
-        );
+        if (this.collisionsEnabled) {
+            this.model.position.x = THREE.MathUtils.clamp(
+                this.model.position.x,
+                this.minX,
+                this.maxX
+            );
 
-        this.model.position.z = THREE.MathUtils.clamp(
-            this.model.position.z,
-            this.minZ,
-            this.maxZ
-        );
+            this.model.position.z = THREE.MathUtils.clamp(
+                this.model.position.z,
+                this.minZ,
+                this.maxZ
+            );
+        }
     }
 
     getPosition() {
         if (!this.model) return this.position.clone();
+
         return this.model.position.clone();
     }
 
     dispose() {
-        window.removeEventListener('keydown', this.handleKeyDown);
-        window.removeEventListener('keyup', this.handleKeyUp);
-        window.removeEventListener('blur', this.handleWindowBlur);
-        document.removeEventListener('focusin', this.handleFocusIn);
+        window.removeEventListener(
+            'keydown',
+            this.handleKeyDown
+        );
+
+        window.removeEventListener(
+            'keyup',
+            this.handleKeyUp
+        );
+
+        window.removeEventListener(
+            'blur',
+            this.handleWindowBlur
+        );
+
+        document.removeEventListener(
+            'focusin',
+            this.handleFocusIn
+        );
+
+        window.removeEventListener(
+            'keydown',
+            this.handleDebugKeyDown
+        );
 
         this.clearKeys();
         this.clearActions();

@@ -1,11 +1,5 @@
 // src/players/SecretSkins.js
 
-// Registro de skins secretas.
-// La clave es el nombre secreto y el valor es el modelo GLB.
-//
-// Para añadir otra skin:
-// 'NOMBRESECRETO': '/models/Personajes/NuevaSkin.glb'
-
 export const SECRET_SKINS = {
     GOON1: '/models/Personajes/Rojo.glb',
     GOON2: '/models/Personajes/Negro.glb',
@@ -14,14 +8,27 @@ export const SECRET_SKINS = {
     PLACEHOLDER: '/models/Personajes/pjBASE.glb',
     OHYEAH: '/models/Personajes/Croupier(Luigi).glb',
     BOSSMAN: '/models/Personajes/Capo.glb',
+    SPIN: '/models/Personajes/gyro.glb'
 };
 
-/**
- * Devuelve la ruta de la skin secreta correspondiente.
- * Si el nombre no coincide con ninguna clave, devuelve null.
- */
+// Nombres que aparecerán durante las interacciones.
+export const SECRET_SKIN_NAMES = {
+    GOON1: 'Rojo',
+    GOON2: 'Negro',
+    DICE: 'Emperor',
+    GAMBLER: 'Hakari',
+    PLACEHOLDER: 'Placeholder',
+    OHYEAH: 'Luigi',
+    BOSSMAN: 'El Capo',
+    SPIN: 'Gyro Zeppeli'
+};
+
 export function getSecretSkin(name) {
     const normalizedName = name.trim().toUpperCase();
-
     return SECRET_SKINS[normalizedName] ?? null;
+}
+
+export function getSecretSkinName(name) {
+    const normalizedName = name.trim().toUpperCase();
+    return SECRET_SKIN_NAMES[normalizedName] ?? name;
 }

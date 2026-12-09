@@ -11,8 +11,24 @@ export class SplitScreen {
         this.camera1 = this.createCamera();
         this.camera2 = this.createCamera();
 
+        this.camera1.layers.enable(1);
+        this.camera2.layers.enable(1);
+
         this.cameraOffset = new THREE.Vector3(6, 8, 6);
+
+        this.cameraTargetHeight = 1.2;
+        this.cameraCollisionPadding = 0.35;
+
+        this.cameraRaycaster = new THREE.Raycaster();
+        this.cameraCollisionObjects = [];
+
+        this.refreshCameraCollisionObjects();
+
         this.renderSolo = false;
+        this.cameraOverrides = {
+            1: null,
+            2: null
+        };
 
         // Escenas temporales para diálogos individuales.
         this.dialogueViews = {
@@ -27,12 +43,75 @@ export class SplitScreen {
         return new THREE.PerspectiveCamera(50, 1, 0.1, 1000);
     }
 
+    refreshCameraCollisionObjects() {
+        this.cameraCollisionObjects = [];
+
+        const casino = this.scene.getObjectByName('CasinoMap');
+
+        if (!casino) {
+            console.warn('[CAMERA] No se ha encontrado CasinoMap.');
+            return;
+        }
+
+        this.cameraCollisionObjects.push(casino);
+        console.log('[CAMERA] Colisiones del mapa registradas.');
+    }
+
+    getCollisionSafeCameraPosition(target, desiredPosition) {
+        const direction = new THREE.Vector3()
+            .subVectors(desiredPosition, target);
+
+        const desiredDistance = direction.length();
+
+        if (desiredDistance <= 0) {
+            return desiredPosition;
+        }
+
+        direction.normalize();
+
+        this.cameraRaycaster.set(target, direction);
+        this.cameraRaycaster.near = 0;
+        this.cameraRaycaster.far = desiredDistance;
+
+        const intersections = this.cameraRaycaster.intersectObjects(
+            this.cameraCollisionObjects,
+            true
+        );
+
+        if (intersections.length === 0) {
+            return desiredPosition;
+        }
+
+        const hit = intersections[0];
+
+        const safeDistance = Math.max(
+            0.25,
+            hit.distance - this.cameraCollisionPadding
+        );
+
+        return target.clone().addScaledVector(direction, safeDistance);
+    }
+
     updateCamera(camera, player) {
         if (!player.model) return;
 
-        const target = player.getPosition();
+        const playerPosition = player.getPosition();
 
-        camera.position.copy(target).add(this.cameraOffset);
+        // Punto hacia el que mira la cámara, a la altura del torso.
+        const target = playerPosition.clone();
+        target.y += this.cameraTargetHeight;
+
+        // Posición habitual de la cámara.
+        const desiredPosition = playerPosition.clone()
+            .add(this.cameraOffset);
+
+        // Ajustar la cámara si hay una pared entre ella y el jugador.
+        const safePosition = this.getCollisionSafeCameraPosition(
+            target,
+            desiredPosition
+        );
+
+        camera.position.copy(safePosition);
         camera.lookAt(target);
     }
 
@@ -49,6 +128,21 @@ export class SplitScreen {
         if (playerNumber !== 1 && playerNumber !== 2) return;
 
         this.dialogueViews[playerNumber] = null;
+    }
+
+    setCameraOverride(playerNumber, camera) {
+        this.cameraOverrides[playerNumber] = camera;
+
+        if (camera) {
+            const width = this.getViewportWidth(playerNumber);
+            camera.aspect = width / this.height;
+            camera.updateProjectionMatrix();
+        }
+    }
+
+    getActiveCamera(playerNumber) {
+        return this.cameraOverrides[playerNumber] ||
+            (playerNumber === 1 ? this.camera1 : this.camera2);
     }
 
     resize() {
@@ -83,6 +177,16 @@ export class SplitScreen {
                 view.resize(viewportWidth, height);
             }
         }
+        //Actualizar también las cámaras de minijuegos si existen.
+        for (const playerNumber of [1, 2]) {
+            const camera = this.cameraOverrides[playerNumber];
+
+            if (!camera) continue;
+
+            const viewportWidth = this.getViewportWidth(playerNumber);
+            camera.aspect = viewportWidth / height;
+            camera.updateProjectionMatrix();
+        }
     }
 
     getViewportWidth(playerNumber) {
@@ -101,22 +205,22 @@ export class SplitScreen {
             ? this.player1
             : this.player2;
 
-        const defaultCamera = playerNumber === 1
-            ? this.camera1
-            : this.camera2;
-
-        const view = this.dialogueViews[playerNumber];
+        const camera = this.getActiveCamera(playerNumber);
+        const usingOverride = !!this.cameraOverrides[playerNumber];
 
         this.renderer.setViewport(x, 0, width, height);
         this.renderer.setScissor(x, 0, width, height);
-
-        // 1. Dibujar el casino como fondo.
         this.renderer.clear(true, true, true);
 
-        this.updateCamera(defaultCamera, player);
-        this.renderer.render(this.scene, defaultCamera);
+        // Solo actualizar automáticamente las cámaras normales.
+        if (!usingOverride) {
+            this.updateCamera(camera, player);
+        }
 
-        // 2. Dibujar los modelos del diálogo por encima del casino.
+        this.renderer.render(this.scene, camera);
+
+        const view = this.dialogueViews[playerNumber];
+
         if (view?.scene && view?.camera) {
             this.renderer.clearDepth();
             this.renderer.render(view.scene, view.camera);
@@ -136,8 +240,13 @@ export class SplitScreen {
             this.renderer.setViewport(0, 0, width, height);
             this.renderer.clear(true, true, true);
 
-            this.updateCamera(this.camera1, this.player1);
-            this.renderer.render(this.scene, this.camera1);
+            const camera = this.getActiveCamera(1);
+
+            if (!this.cameraOverrides[1]) {
+                this.updateCamera(camera, this.player1);
+            }
+
+            this.renderer.render(this.scene, camera);
 
             const view = this.dialogueViews[1];
 
