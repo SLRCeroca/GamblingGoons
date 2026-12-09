@@ -91,6 +91,43 @@ export class CrapsGame {
         }
     }
 
+
+    recordCrapsStats(result, bet, payout = 0) {
+        const statsGroups = [
+            this.gameState?.dailyStats?.craps,
+            this.gameState?.totalStats?.craps
+        ];
+
+        for (const stats of statsGroups) {
+            if (!stats) continue;
+
+            if (result === 'start') {
+                stats.gamesPlayed = (stats.gamesPlayed ?? 0) + 1;
+                stats.wagered = (stats.wagered ?? 0) + bet;
+                stats.biggestBet = Math.max(
+                    stats.biggestBet ?? 0,
+                    bet
+                );
+            }
+
+            if (result === 'win' || result === 'loss') {
+                stats.returned = (stats.returned ?? 0) + payout;
+
+                if (result === 'win') {
+                    stats.wins = (stats.wins ?? 0) + 1;
+                } else {
+                    stats.losses = (stats.losses ?? 0) + 1;
+                }
+
+                stats.biggestPrize = Math.max(
+                    stats.biggestPrize ?? 0,
+                    payout
+                );
+            }
+        }
+    }
+
+
     createPhysicsWorld() {
         this.world = new CANNON.World({
             gravity: new CANNON.Vec3(0, -9.82, 0)
@@ -264,6 +301,8 @@ export class CrapsGame {
         this.settled = false;
 
         this.updateMoney(this.getMoney() - bet);
+
+        this.recordCrapsStats('start', bet);
 
         this.state = 'playing';
 
@@ -570,6 +609,7 @@ export class CrapsGame {
             : 0;
 
         this.updateMoney(this.getMoney() + payout);
+        this.recordCrapsStats(result, this.bet, payout);
 
         console.log('Resultado de Craps:', result);
         console.log('Última tirada:', this.lastRoll);

@@ -1,3 +1,4 @@
+
 export class DaySummaryUI {
     constructor({
         day,
@@ -9,14 +10,15 @@ export class DaySummaryUI {
         this.day = day;
         this.startMoney = startMoney;
         this.endMoney = endMoney;
-        this.stats = stats;
+        this.stats = stats ?? {};
         this.onContinue = onContinue;
 
         this.container = null;
+        this.continueButton = null;
     }
 
-    formatMoney(amount) {
-        return `${amount.toLocaleString('es-ES')}$`;
+    formatMoney(amount = 0) {
+        return `${Number(amount || 0).toLocaleString('es-ES')}$`;
     }
 
     createStat(label, value) {
@@ -58,9 +60,7 @@ export class DaySummaryUI {
         section.appendChild(heading);
 
         for (const [label, value] of entries) {
-            section.appendChild(
-                this.createStat(label, value)
-            );
+            section.appendChild(this.createStat(label, value));
         }
 
         return section;
@@ -69,8 +69,9 @@ export class DaySummaryUI {
     show() {
         if (this.container) return;
 
-        const blackjack = this.stats.blackjack;
-        const slots = this.stats.slots;
+        const blackjack = this.stats.blackjack ?? {};
+        const slots = this.stats.slots ?? {};
+        const craps = this.stats.craps ?? {};
 
         const balance = this.endMoney - this.startMoney;
 
@@ -114,10 +115,6 @@ export class DaySummaryUI {
             fontSize: '28px'
         });
 
-        const balanceColor = balance >= 0
-            ? '#65d889'
-            : '#ff6b6b';
-
         panel.appendChild(title);
 
         panel.appendChild(this.createSection(
@@ -130,17 +127,18 @@ export class DaySummaryUI {
         ));
 
         const balanceRow = panel.lastChild.lastChild;
-        balanceRow.lastChild.style.color = balanceColor;
+        balanceRow.lastChild.style.color =
+            balance >= 0 ? '#65d889' : '#ff6b6b';
 
         panel.appendChild(this.createSection(
             'BLACKJACK',
             [
-                ['Manos jugadas', blackjack.gamesPlayed],
+                ['Manos jugadas', blackjack.gamesPlayed ?? 0],
                 ['Dinero apostado', this.formatMoney(blackjack.wagered)],
                 ['Dinero recibido', this.formatMoney(blackjack.returned)],
-                ['Victorias', blackjack.wins],
-                ['Derrotas', blackjack.losses],
-                ['Empates', blackjack.draws],
+                ['Victorias', blackjack.wins ?? 0],
+                ['Derrotas', blackjack.losses ?? 0],
+                ['Empates', blackjack.draws ?? 0],
                 ['Mayor apuesta', this.formatMoney(blackjack.biggestBet)],
                 ['Mayor premio', this.formatMoney(blackjack.biggestPrize)]
             ]
@@ -149,24 +147,37 @@ export class DaySummaryUI {
         panel.appendChild(this.createSection(
             'TRAGAPERRAS',
             [
-                ['Tiradas realizadas', slots.spins],
+                ['Tiradas realizadas', slots.spins ?? 0],
                 ['Dinero apostado', this.formatMoney(slots.wagered)],
                 ['Dinero recibido', this.formatMoney(slots.returned)],
-                ['Victorias', slots.wins],
-                ['Derrotas', slots.losses],
-                ['Jackpots', slots.jackpots],
+                ['Victorias', slots.wins ?? 0],
+                ['Derrotas', slots.losses ?? 0],
+                ['Jackpots', slots.jackpots ?? 0],
                 ['Dinero obtenido en Jackpots', this.formatMoney(slots.jackpotWon)],
-                ['Tiradas gratis concedidas', slots.freeSpinsAwarded],
-                ['Tiradas gratis utilizadas', slots.freeSpinsUsed],
+                ['Tiradas gratis concedidas', slots.freeSpinsAwarded ?? 0],
+                ['Tiradas gratis utilizadas', slots.freeSpinsUsed ?? 0],
                 ['Mayor apuesta', this.formatMoney(slots.biggestBet)],
                 ['Mayor premio', this.formatMoney(slots.biggestPrize)]
             ]
         ));
 
-        const button = document.createElement('button');
-        button.textContent = 'CONTINUAR';
+        panel.appendChild(this.createSection(
+            'CRAPS',
+            [
+                ['Partidas jugadas', craps.gamesPlayed ?? 0],
+                ['Dinero apostado', this.formatMoney(craps.wagered)],
+                ['Dinero recibido', this.formatMoney(craps.returned)],
+                ['Victorias', craps.wins ?? 0],
+                ['Derrotas', craps.losses ?? 0],
+                ['Mayor apuesta', this.formatMoney(craps.biggestBet)],
+                ['Mayor premio', this.formatMoney(craps.biggestPrize)]
+            ]
+        ));
 
-        Object.assign(button.style, {
+        this.continueButton = document.createElement('button');
+        this.continueButton.textContent = 'CONTINUAR';
+
+        Object.assign(this.continueButton.style, {
             display: 'block',
             width: '100%',
             marginTop: '24px',
@@ -177,21 +188,45 @@ export class DaySummaryUI {
             color: '#171717',
             fontWeight: 'bold',
             fontSize: '16px',
-            cursor: 'pointer'
+            cursor: 'pointer',
+            outline: 'none',
+            transition: 'transform 0.12s, filter 0.12s, outline 0.12s'
         });
 
-        button.addEventListener('click', () => {
+        this.continueButton.addEventListener('click', () => {
             this.hide();
             this.onContinue?.();
         });
 
-        panel.append(button);
+        panel.appendChild(this.continueButton);
         this.container.appendChild(panel);
         document.body.appendChild(this.container);
+
+        this.renderSelection();
+    }
+
+    renderSelection() {
+        if (!this.continueButton) return;
+
+        this.continueButton.style.outline = '3px solid #ffd166';
+        this.continueButton.style.transform = 'scale(1.02)';
+        this.continueButton.style.filter = 'brightness(1.2)';
+    }
+
+    moveSelection(direction) {
+        // Solo hay una opción seleccionable: CONTINUAR.
+        this.renderSelection();
+    }
+
+    activateSelection() {
+        if (this.continueButton && this.container) {
+            this.continueButton.click();
+        }
     }
 
     hide() {
         this.container?.remove();
         this.container = null;
+        this.continueButton = null;
     }
 }

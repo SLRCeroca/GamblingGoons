@@ -9,6 +9,9 @@ import { NPCSpawner } from './npcs/NPCSpawner.js';
 import { Blackjack } from './minigames/blackjack/Blackjack.js';
 import { SlotMachine } from './minigames/slots/SlotMachine.js';
 import { Craps } from './minigames/dice/Craps.js';
+import { GameOverSequence } from './cutscenes/GameOverSequence.js';
+import { FinalSequence } from './cutscenes/FinalSequence.js';
+import { SecretEndingSequence } from './cutscenes/SecretEndingSequence.js';
 import {
   getSecretSkin,
   getSecretSkinName
@@ -68,6 +71,9 @@ const secretSplashTexts = [
   "Porque no pruebas el nombre: GAMBLER?",
   "Porque no pruebas el nombre: PLACEHOLDER?",
   "Porque no pruebas el nombre: SPIN?",
+  "Porque no pruebas el nombre: UNSCREW?",
+  "Porque no pruebas el nombre: ALCOHOL?",
+  "Porque no pruebas el nombre: PRESIDENTE?",
   "Algun dia me encontraran muerto en un casino.",
 ];
 
@@ -394,12 +400,13 @@ backButton.addEventListener('click', () => {
 });
 
 
-
+let introSequence = null;
+let gameOverSequence = null;
+let finalSequence = null;
+let secretEndingSequence = null;
 /* ==============================
    CINEMÁTICA INICIAL
 ================================ */
-
-let introSequence = null;
 
 function beginIntro(solo = false) {
   if (gameStarted || introSequence) return;
@@ -421,6 +428,124 @@ function beginIntro(solo = false) {
 
   introSequence.run();
 }
+
+/* ==============================
+   CINEMÁTICA GAME OVER
+================================ */
+
+function startGameOver() {
+  if (!gameStarted || gameOverSequence) return;
+
+  // Detener el bucle del casino.
+  gameStarted = false;
+
+  // Limpiar todos los diálogos, prompts y menús.
+  npcManager?.shutdown();
+
+  // Bloquear ambos jugadores por seguridad.
+  player1.clearActions();
+  player1.setMovementEnabled(false);
+
+  player2.clearActions();
+  player2.setMovementEnabled(false);
+
+  // Ocultar el HUD.
+  document.getElementById('game-hud')
+    .classList.add('hud-hidden');
+
+  // Crear y ejecutar la cinemática.
+  gameOverSequence = new GameOverSequence(
+    renderer,
+    () => {
+      gameOverSequence = null;
+
+      mainMenu.classList.remove('hidden');
+      customizationScreen.classList.add('screen-hidden');
+
+      startGameButton.disabled = false;
+      startGameButton.textContent = 'ENTRAR AL CASINO';
+
+      soloButton.disabled = false;
+      soloButton.textContent = 'JUGAR EN SOLITARIO';
+
+      errorMessage.textContent = '';
+    }
+  );
+
+  gameOverSequence.run();
+}
+
+
+/* ==============================
+   FINAL NORMAL
+================================ */
+
+function startGoodEnding() {
+  if (!gameStarted || finalSequence) return;
+
+  gameStarted = false;
+
+  npcManager?.shutdown();
+
+  player1.clearActions();
+  player1.setMovementEnabled(false);
+
+  player2.clearActions();
+  player2.setMovementEnabled(false);
+
+  document.getElementById('game-hud').classList.add('hud-hidden');
+
+  finalSequence = new FinalSequence(renderer, () => {
+    finalSequence = null;
+
+    mainMenu.classList.remove('hidden');
+    customizationScreen.classList.add('screen-hidden');
+
+    startGameButton.disabled = false;
+    startGameButton.textContent = 'ENTRAR AL CASINO';
+
+    soloButton.disabled = false;
+    soloButton.textContent = 'JUGAR EN SOLITARIO';
+
+    errorMessage.textContent = '';
+  });
+
+  finalSequence.run();
+}
+
+function startSecretEnding() {
+  if (!gameStarted || secretEndingSequence) return;
+
+  gameStarted = false;
+
+  npcManager?.shutdown();
+
+  player1.clearActions();
+  player1.setMovementEnabled(false);
+
+  player2.clearActions();
+  player2.setMovementEnabled(false);
+
+  document.getElementById('game-hud').classList.add('hud-hidden');
+
+  secretEndingSequence = new SecretEndingSequence(renderer, () => {
+    secretEndingSequence = null;
+
+    mainMenu.classList.remove('hidden');
+    customizationScreen.classList.add('screen-hidden');
+
+    startGameButton.disabled = false;
+    startGameButton.textContent = 'ENTRAR AL CASINO';
+
+    soloButton.disabled = false;
+    soloButton.textContent = 'JUGAR EN SOLITARIO';
+
+    errorMessage.textContent = '';
+  });
+
+  secretEndingSequence.run();
+}
+
 
 /* ==============================
    INICIAR PARTIDA
@@ -465,6 +590,13 @@ async function startGame(solo = false) {
       ]);
     }
 
+    // Restablecer el movimiento en ambos modos.
+    player1.clearActions();
+    player2.clearActions();
+
+    player1.setMovementEnabled(true);
+    player2.setMovementEnabled(true);
+
     splitScreen = new SplitScreen(
       renderer,
       scene,
@@ -490,12 +622,59 @@ async function startGame(solo = false) {
     gameState.money = 500;
     gameState.updateHUD();
 
+
+    /* ==============================
+       DEBUG: AÑADIR DINERO (F10)
+    ================================ */
+
+    window.addEventListener('keydown', (event) => {
+      if (event.code !== 'F10' || event.repeat) return;
+
+      // No activar el debug mientras se escribe en un campo.
+      const element = document.activeElement;
+
+      if (
+        element instanceof HTMLInputElement ||
+        element instanceof HTMLTextAreaElement ||
+        element instanceof HTMLSelectElement
+      ) {
+        return;
+      }
+
+      event.preventDefault();
+
+      if (!gameStarted) return;
+
+      const input = window.prompt(
+        'DEBUG: ¿Cuánto dinero quieres añadir?'
+      );
+
+      if (input === null || input.trim() === '') return;
+
+      const amount = Number(input);
+
+      if (!Number.isFinite(amount) || !Number.isInteger(amount) || amount <= 0) {
+        window.alert('Introduce una cantidad positiva válida.');
+        return;
+      }
+
+      gameState.addMoney(amount);
+
+      console.log(
+        `[DEBUG] Se han añadido ${amount}$ al dinero. Total: ${gameState.money}$`
+      );
+    });
+
+
     npcManager = new NPCManager({
       renderer,
       splitScreen,
       players: [player1, player2],
       playerSettings: goonSettings,
-      gameState
+      gameState,
+      onGameOver: startGameOver,
+      onGoodEnding: startGoodEnding,
+      onSecretEnding: startSecretEnding
     });
 
     player1.npcManager = npcManager;
@@ -625,7 +804,7 @@ async function startGame(solo = false) {
         players: [player1, player2],
         npcManager,
         gameState,
-        position: new THREE.Vector3(-8, 0.295, -14.42), 
+        position: new THREE.Vector3(-8, 0.295, -14.42),
         rotation: 0,
         scale: 0.10
       })

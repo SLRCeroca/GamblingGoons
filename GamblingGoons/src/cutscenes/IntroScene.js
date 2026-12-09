@@ -45,7 +45,7 @@ export class IntroScene {
     );
 
     // Único foco principal, situado sobre los personajes.
-    const spotlight = new THREE.SpotLight(
+    this.mainSpotlight = new THREE.SpotLight(
       0xfff0d0,
       180,
       35,
@@ -54,12 +54,12 @@ export class IntroScene {
       1.2
     );
 
-    spotlight.position.set(0, 10, 1);
-    spotlight.target.position.set(0, 0, 0);
-    spotlight.castShadow = true;
+    this.mainSpotlight.position.set(0, 10, 1);
+    this.mainSpotlight.target.position.set(0, 0, 0);
+    this.mainSpotlight.castShadow = true;
 
-    this.scene.add(spotlight);
-    this.scene.add(spotlight.target);
+    this.scene.add(this.mainSpotlight);
+    this.scene.add(this.mainSpotlight.target);
   }
 
   async loadCharacter(id, modelPath, position) {

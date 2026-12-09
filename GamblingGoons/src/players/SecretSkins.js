@@ -8,7 +8,10 @@ export const SECRET_SKINS = {
     PLACEHOLDER: '/models/Personajes/pjBASE.glb',
     OHYEAH: '/models/Personajes/Croupier(Luigi).glb',
     BOSSMAN: '/models/Personajes/Capo.glb',
-    SPIN: '/models/Personajes/gyro.glb'
+    SPIN: '/models/Personajes/gyro.glb',
+    UNSCREW: '/models/Personajes/witheredBonnie.glb',
+    ALCOHOL: '/models/Personajes/husk.glb',
+    PRESIDENTE: '/models/Personajes/torrente.glb'
 };
 
 // Nombres que aparecerán durante las interacciones.
@@ -20,7 +23,10 @@ export const SECRET_SKIN_NAMES = {
     PLACEHOLDER: 'Placeholder',
     OHYEAH: 'Luigi',
     BOSSMAN: 'El Capo',
-    SPIN: 'Gyro Zeppeli'
+    SPIN: 'Gyro Zeppeli',
+    UNSCREW: 'Withered Bonnie',
+    ALCOHOL: 'Husk',
+    PRESIDENTE: 'Torrente'
 };
 
 export function getSecretSkin(name) {

@@ -10,7 +10,10 @@ export class NPCManager {
         players,
         playerSettings,
         gameState = null,
-        npcSpawner = null
+        npcSpawner = null,
+        onGameOver = null,
+        onGoodEnding = null,
+        onSecretEnding = null
     }) {
         this.renderer = renderer;
         this.splitScreen = splitScreen;
@@ -19,6 +22,9 @@ export class NPCManager {
 
         this.gameState = gameState;
         this.npcSpawner = npcSpawner;
+        this.onGameOver = onGameOver;
+        this.onGoodEnding = onGoodEnding;
+        this.onSecretEnding = onSecretEnding;
 
         this.npcs = [];
         this.ghosts = [...ghostPrompts];
@@ -97,24 +103,24 @@ export class NPCManager {
         });
 
         container.innerHTML = `
-    <div class="npc-dialogue-speaker"
-        style="font-weight:900;color:#ffd166;margin-bottom:8px"></div>
+            <div class="npc-dialogue-speaker"
+                style="font-weight:900;color:#ffd166;margin-bottom:8px"></div>
 
-    <div class="npc-dialogue-text"
-        style="font-size:16px;line-height:1.45"></div>
+            <div class="npc-dialogue-text"
+                style="font-size:16px;line-height:1.45"></div>
 
-    <div class="npc-dialogue-options"
-        style="
-            display:none;
-            flex-direction:column;
-            gap:7px;
-            margin-top:14px;
-        ">
-    </div>
+            <div class="npc-dialogue-options"
+                style="
+                    display:none;
+                    flex-direction:column;
+                    gap:7px;
+                    margin-top:14px;
+                ">
+            </div>
 
-    <div class="npc-dialogue-hint"
-        style="font-size:11px;color:#ccc;margin-top:12px"></div>
-`;
+            <div class="npc-dialogue-hint"
+                style="font-size:11px;color:#ccc;margin-top:12px"></div>
+        `;
 
         document.body.appendChild(container);
 
@@ -292,7 +298,6 @@ export class NPCManager {
 
         const line = lines?.[session.lineIndex];
 
-        // Se han terminado las líneas de esta fase.
         if (!line) {
             clearInterval(session.timer);
 
@@ -428,7 +433,6 @@ export class NPCManager {
 
         session.selectedOptionIndex += direction;
 
-        // Navegación circular.
         if (session.selectedOptionIndex < 0) {
             session.selectedOptionIndex = options.length - 1;
         }
@@ -510,7 +514,6 @@ export class NPCManager {
 
     openDayMenu(playerNumber) {
         if (this.changingDay || this.daySummary || this.ending) return;
-        if (this.dayMenus[playerNumber]) return;
 
         const player = this.players[playerNumber - 1];
 
@@ -526,11 +529,9 @@ export class NPCManager {
         const quota = this.gameState.getDailyQuota();
         const money = this.gameState.money;
         const progress = Math.min(100, (money / quota) * 100);
-        const remaining = Math.max(0, quota - money);
         const canLeave = true;
 
         const container = document.createElement('div');
-
         const isSolo = this.splitScreen.renderSolo;
 
         Object.assign(container.style, {
@@ -680,6 +681,33 @@ export class NPCManager {
             '#fff'
         );
 
+        // Botones navegables con W/S o flechas.
+        const buttons = [advanceButton, continueButton];
+
+        const menuState = {
+            selectedIndex: advanceButton.disabled ? 1 : 0
+        };
+
+        const renderSelection = () => {
+            buttons.forEach((button, index) => {
+                const selected = index === menuState.selectedIndex;
+
+                button.style.outline = selected
+                    ? '3px solid #ffd166'
+                    : 'none';
+
+                button.style.transform = selected
+                    ? 'scale(1.03)'
+                    : 'scale(1)';
+
+                button.style.filter = selected
+                    ? 'brightness(1.2)'
+                    : 'brightness(1)';
+            });
+        };
+
+        renderSelection();
+
         advanceButton.addEventListener('click', () => {
             if (advanceButton.disabled) return;
             this.voteNextDay(playerNumber);
@@ -703,8 +731,12 @@ export class NPCManager {
         container.appendChild(panel);
         document.body.appendChild(container);
 
+        // Guardamos también los botones y el estado de selección.
         this.dayMenus[playerNumber] = {
-            container
+            container,
+            buttons,
+            menuState,
+            renderSelection
         };
     }
 
@@ -727,8 +759,36 @@ export class NPCManager {
         if (!menu) return;
 
         const player = this.players[playerNumber - 1];
+        const { buttons, menuState, renderSelection } = menu;
 
-        // Q / O cierra la interfaz sin cambiar el voto.
+        // W / flecha arriba: opción anterior.
+        if (player.consumeAction('up')) {
+            menuState.selectedIndex =
+                (menuState.selectedIndex - 1 + buttons.length) %
+                buttons.length;
+
+            renderSelection();
+        }
+
+        // S / flecha abajo: opción siguiente.
+        if (player.consumeAction('down')) {
+            menuState.selectedIndex =
+                (menuState.selectedIndex + 1) %
+                buttons.length;
+
+            renderSelection();
+        }
+
+        // E / I: activar la opción seleccionada.
+        if (player.consumeAction('confirm')) {
+            const selectedButton = buttons[menuState.selectedIndex];
+
+            if (selectedButton && !selectedButton.disabled) {
+                selectedButton.click();
+            }
+        }
+
+        // Q / O: cerrar la interfaz.
         if (player.consumeAction('cancel')) {
             this.closeDayMenu(playerNumber);
         }
@@ -798,54 +858,35 @@ export class NPCManager {
             this.hideOverlay(playerNumber);
         }
 
-        const messages = {
-            bad: {
-                title: 'TE HAS QUEDADO SIN NADA',
-                text: 'La casa siempre gana.'
-            },
-            good: {
-                title: 'SEMANA COMPLETADA',
-                text: 'Has conseguido sobrevivir a siete días de casino.'
-            },
-            secret: {
-                title: '¿PERO CUÁNTO HAS GANADO?',
-                text: 'Has conseguido una fortuna que nadie esperaba.'
+        if (type === 'bad') {
+            if (typeof this.onGameOver === 'function') {
+                this.onGameOver();
+            } else {
+                console.error('[FINAL] No se ha configurado onGameOver.');
             }
-        };
 
-        const ending = messages[type];
+            return;
+        }
 
-        const overlay = document.createElement('div');
+        if (type === 'good') {
+            if (typeof this.onGoodEnding === 'function') {
+                this.onGoodEnding();
+            } else {
+                console.error('[FINAL] No se ha configurado onGoodEnding.');
+            }
 
-        Object.assign(overlay.style, {
-            position: 'fixed',
-            inset: '0',
-            zIndex: '400000',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'center',
-            alignItems: 'center',
-            background: '#000',
-            color: '#fff',
-            fontFamily: 'Arial, sans-serif',
-            textAlign: 'center',
-            padding: '30px',
-            boxSizing: 'border-box'
-        });
+            return;
+        }
 
-        const title = document.createElement('h1');
-        title.textContent = ending.title;
-        title.style.color = '#f0c75e';
+        if (type === 'secret') {
+            if (typeof this.onSecretEnding === 'function') {
+                this.onSecretEnding();
+            } else {
+                console.error('[FINAL] No se ha configurado onSecretEnding.');
+            }
 
-        const text = document.createElement('p');
-        text.textContent = ending.text;
-
-        overlay.append(title, text);
-        document.body.appendChild(overlay);
-
-        this.endingOverlay = overlay;
-
-        console.log(`[FINAL] ${type}`);
+            return;
+        }
     }
 
     // =====================================
@@ -855,13 +896,18 @@ export class NPCManager {
     showDaySummary() {
         if (this.daySummary || this.changingDay || this.ending) return;
 
-        for (const playerNumber of this.getActivePlayers()) {
+        const activePlayers = this.getActivePlayers();
+
+        for (const playerNumber of activePlayers) {
+            // Primero cerramos el menú, que restaura el movimiento.
+            this.closeDayMenu(playerNumber);
+
             const player = this.players[playerNumber - 1];
 
+            // Después volvemos a bloquear al jugador para el resumen.
             player.setMovementEnabled(false);
             player.clearActions();
 
-            this.closeDayMenu(playerNumber);
             this.hideOverlay(playerNumber);
         }
 
@@ -870,6 +916,7 @@ export class NPCManager {
             startMoney: this.dayStartMoney,
             endMoney: this.gameState.money,
             stats: this.gameState.dailyStats,
+
             onContinue: () => {
                 this.daySummary = null;
 
@@ -895,6 +942,37 @@ export class NPCManager {
 
         console.log(`[DÍA] Día ${this.gameState.day} completado.`);
     }
+
+    updateDaySummaryInput() {
+        if (!this.daySummary) return;
+
+        for (const playerNumber of this.getActivePlayers()) {
+            const player = this.players[playerNumber - 1];
+            if (!player) continue;
+
+            // W / flecha arriba: opción anterior.
+            if (player.consumeAction('up')) {
+                this.daySummary.moveSelection(-1);
+            }
+
+            // S / flecha abajo: opción siguiente.
+            if (player.consumeAction('down')) {
+                this.daySummary.moveSelection(1);
+            }
+
+            // E / I: activar la opción seleccionada.
+            if (player.consumeAction('confirm')) {
+                this.daySummary.activateSelection();
+            }
+
+            // Evita que cancelar se arrastre a la siguiente pantalla.
+            player.consumeAction('cancel');
+        }
+    }
+
+    // =====================================
+    // TRANSICIONES ENTRE DÍAS
+    // =====================================
 
     async fadeScreenOut() {
         const overlays = [];
@@ -973,7 +1051,6 @@ export class NPCManager {
             titles.push(title);
         }
 
-        // Aparece el título con la pantalla negra.
         requestAnimationFrame(() => {
             titles.forEach(title => {
                 title.style.opacity = '1';
@@ -982,7 +1059,6 @@ export class NPCManager {
 
         await new Promise(resolve => setTimeout(resolve, 1800));
 
-        // Desaparece el título antes de quitar la pantalla negra.
         titles.forEach(title => {
             title.style.opacity = '0';
         });
@@ -1029,7 +1105,13 @@ export class NPCManager {
     // =====================================
 
     update() {
-        if (this.daySummary || this.changingDay) return;
+        // El resumen tiene prioridad sobre el resto de interacciones.
+        if (this.daySummary) {
+            this.updateDaySummaryInput();
+            return;
+        }
+
+        if (this.changingDay) return;
 
         const activePlayers = this.getActivePlayers();
 
@@ -1125,12 +1207,71 @@ export class NPCManager {
     }
 
     // =====================================
+    // APAGADO DEL SISTEMA
+    // =====================================
+
+    shutdown() {
+        this.ending = true;
+        this.changingDay = true;
+
+        for (const playerNumber of [1, 2]) {
+            const session = this.sessions[playerNumber];
+
+            // Detener diálogos activos.
+            if (session) {
+                clearInterval(session.timer);
+                session.view?.dispose();
+                this.sessions[playerNumber] = null;
+            }
+
+            // Limpiar la vista de diálogo de cada jugador.
+            this.splitScreen.clearDialogueView(playerNumber);
+
+            // Eliminar menús de salida.
+            const menu = this.dayMenus[playerNumber];
+
+            if (menu) {
+                menu.container.remove();
+                this.dayMenus[playerNumber] = null;
+            }
+
+            // Limpiar prompts y referencias externas.
+            this.externalPrompts[playerNumber] = null;
+            this.hideOverlay(playerNumber);
+
+            // Bloquear al jugador.
+            const player = this.players[playerNumber - 1];
+
+            if (player) {
+                player.clearActions();
+                player.setMovementEnabled(false);
+            }
+
+            // Eliminar definitivamente el overlay del jugador.
+            this.prompts[playerNumber].container.remove();
+        }
+
+        // Cerrar cualquier resumen o final pendiente.
+        this.daySummary?.hide();
+        this.daySummary = null;
+
+        this.endingOverlay?.remove();
+        this.endingOverlay = null;
+
+        this.dayVotes = {
+            1: false,
+            2: false
+        };
+    }
+
+    // =====================================
     // LIMPIEZA
     // =====================================
 
     dispose() {
         this.endDialogue(1);
         this.endDialogue(2);
+
         this.endingOverlay?.remove();
         this.endingOverlay = null;
 
