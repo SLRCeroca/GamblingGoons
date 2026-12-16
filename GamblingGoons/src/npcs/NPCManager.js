@@ -1106,6 +1106,64 @@ export class NPCManager {
     // GOLDEN FREDDY - JUMPSCARE
     // =====================================
 
+    async fadeOutGoldenFreddy(npc, duration = 2500) {
+        if (!npc?.model) return;
+
+        const model = npc.model;
+        const materials = [];
+
+        model.traverse(object => {
+            if (!object.isMesh || !object.material) return;
+
+            const meshMaterials = Array.isArray(object.material)
+                ? object.material
+                : [object.material];
+
+            meshMaterials.forEach(material => {
+                materials.push({
+                    material,
+                    originalOpacity: material.opacity,
+                    originalTransparent: material.transparent
+                });
+
+                material.transparent = true;
+                material.depthWrite = false;
+            });
+        });
+
+        const startTime = performance.now();
+
+        await new Promise(resolve => {
+            const animate = currentTime => {
+                const progress = Math.min(
+                    (currentTime - startTime) / duration,
+                    1
+                );
+
+                // Desvanecimiento progresivo.
+                const opacity = 1 - progress;
+
+                materials.forEach(({ material }) => {
+                    material.opacity = opacity;
+                });
+
+                if (progress < 1) {
+                    requestAnimationFrame(animate);
+                } else {
+                    resolve();
+                }
+            };
+
+            requestAnimationFrame(animate);
+        });
+
+        // Retirar completamente el modelo de la escena.
+        model.parent?.remove(model);
+
+        // Marcarlo como desaparecido.
+        npc.goldenFreddyDisappeared = true;
+    }
+
     async triggerGoldenFreddy(playerNumber, npc) {
         if (this.goldenFreddyActive) return;
         if (npc.specialInteractionUsed) return;
@@ -1167,12 +1225,23 @@ export class NPCManager {
         sound.volume = 1;
         sound.loop = false;
 
-        sound.play().catch(error => {
-            console.warn(
-                '[GOLDEN FREDDY] No se pudo reproducir el sonido:',
-                error
-            );
-        });
+        // Empezar desde el segundo 1.
+        sound.addEventListener('loadedmetadata', () => {
+            sound.currentTime = 1;
+
+            sound.play().catch(error => {
+                console.warn('[GOLDEN FREDDY] Error de audio:', error);
+            });
+        }, { once: true });
+
+        // Por si el audio ya está cargado en caché.
+        if (sound.readyState >= 1) {
+            sound.currentTime = 1;
+
+            sound.play().catch(error => {
+                console.warn('[GOLDEN FREDDY] Error de audio:', error);
+            });
+        }
 
         // Mantener el jumpscare visible.
         await new Promise(resolve => setTimeout(resolve, 2500));
@@ -1182,6 +1251,9 @@ export class NPCManager {
 
         sound.pause();
         sound.currentTime = 0;
+
+        // Golden Freddy comienza a desaparecer.
+        await this.fadeOutGoldenFreddy(npc, 3000);
 
         // Entregar recompensa.
         if (!this.goldenFreddyRewardClaimed) {
@@ -1290,7 +1362,10 @@ export class NPCManager {
                 this.clearExternalPrompt(playerNumber);
 
                 // Interacción especial de Golden Freddy.
-                if (npc.specialInteraction === 'goldenFreddy') {
+                if (
+                    npc.specialInteraction === 'goldenFreddy' &&
+                    !npc.goldenFreddyDisappeared
+                ) {
                     this.showOverlay(
                         playerNumber,
                         npc.name,

@@ -12,6 +12,7 @@ import { Craps } from './minigames/dice/Craps.js';
 import { GameOverSequence } from './cutscenes/GameOverSequence.js';
 import { FinalSequence } from './cutscenes/FinalSequence.js';
 import { SecretEndingSequence } from './cutscenes/SecretEndingSequence.js';
+import { AudioManager } from './audio/AudioManager.js';
 import {
   getSecretSkin,
   getSecretSkinName
@@ -137,6 +138,25 @@ const renderer = new THREE.WebGLRenderer({
   antialias: true
 });
 
+const audioManager = new AudioManager();
+
+let musicStarted = false;
+
+async function startMainMenuMusic() {
+    if (musicStarted) return;
+
+    musicStarted = true;
+
+    audioManager.playMusic('/audio/music/mainScreenTheme.mp3', 0.3);
+
+    // Eliminar los listeners después del primer intento.
+    window.removeEventListener('pointerdown', startMainMenuMusic);
+    window.removeEventListener('keydown', startMainMenuMusic);
+}
+
+window.addEventListener('pointerdown', startMainMenuMusic);
+window.addEventListener('keydown', startMainMenuMusic);
+
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -247,8 +267,18 @@ const gameState = {
   },
 
   setDay(day) {
+    const previousDay = this.day;
+
     this.day = Math.min(this.MAX_DAYS, Math.max(1, day));
     this.updateHUD();
+
+    // Cambiar la música únicamente al entrar en el día 7.
+    if (this.day === 7 && previousDay !== 7) {
+      audioManager.playMusic(
+        '/audio/music/finalDayTheme.mp3',
+        0.35
+      );
+    }
   },
 
   getDailyQuota() {
@@ -382,6 +412,7 @@ let npcSpawner = null;
 ================================ */
 
 playButton.addEventListener('click', () => {
+
   mainMenu.classList.add('hidden');
   customizationScreen.classList.remove('screen-hidden');
 
@@ -395,6 +426,11 @@ playButton.addEventListener('click', () => {
 backButton.addEventListener('click', () => {
   customizationScreen.classList.add('screen-hidden');
   mainMenu.classList.remove('hidden');
+
+  audioManager.playMusic(
+    '/audio/music/mainScreenTheme.mp3',
+    0.35
+  );
 
   errorMessage.textContent = '';
 });
@@ -419,6 +455,11 @@ function beginIntro(solo = false) {
 
   customizationScreen.classList.add('screen-hidden');
 
+  audioManager.playMusic(
+    '/audio/music/cutsceneTheme.mp3',
+    0.4
+  );
+
   introSequence = new IntroSequence(renderer, () => {
     introSequence = null;
 
@@ -438,6 +479,11 @@ function startGameOver() {
 
   // Detener el bucle del casino.
   gameStarted = false;
+
+  audioManager.playMusic(
+    '/audio/music/cutsceneTheme.mp3',
+    0.4
+  );
 
   // Limpiar todos los diálogos, prompts y menús.
   npcManager?.shutdown();
@@ -459,6 +505,8 @@ function startGameOver() {
     () => {
       gameOverSequence = null;
 
+
+
       // Eliminar los personajes de la partida anterior.
       player1.unload();
       player2.unload();
@@ -477,6 +525,11 @@ function startGameOver() {
       blackjackTables = [];
       slotMachinesLoaded = [];
       crapsTables = [];
+
+      audioManager.playMusic(
+        '/audio/music/mainScreenTheme.mp3',
+        0.35
+      );
 
       mainMenu.classList.remove('hidden');
       customizationScreen.classList.add('screen-hidden');
@@ -531,6 +584,11 @@ function startGoodEnding() {
 
   gameStarted = false;
 
+  audioManager.playMusic(
+    '/audio/music/normalWinTheme.mp3',
+    0.4
+  );
+
   npcManager?.shutdown();
 
   player1.clearActions();
@@ -546,6 +604,11 @@ function startGoodEnding() {
     finalSequence = null;
 
     cleanupPreviousGame();
+
+    audioManager.playMusic(
+      '/audio/music/mainScreenTheme.mp3',
+      0.35
+    );
 
     mainMenu.classList.remove('hidden');
     customizationScreen.classList.add('screen-hidden');
@@ -571,6 +634,11 @@ function startSecretEnding() {
 
   gameStarted = false;
 
+  audioManager.playMusic(
+    '/audio/music/cutsceneTheme.mp3',
+    0.35
+  );
+
   npcManager?.shutdown();
 
   player1.clearActions();
@@ -586,6 +654,11 @@ function startSecretEnding() {
     secretEndingSequence = null;
 
     cleanupPreviousGame();
+
+    audioManager.playMusic(
+      '/audio/music/mainScreenTheme.mp3',
+      0.35
+    );
 
     mainMenu.classList.remove('hidden');
     customizationScreen.classList.add('screen-hidden');
@@ -876,11 +949,23 @@ async function startGame(solo = false) {
       .classList.remove('hud-hidden');
 
     clock.getDelta();
+
+    audioManager.playMusic(
+      '/audio/music/casinoTheme.mp3',
+      0.3
+    );
+
     gameStarted = true;
 
     animate();
 
   } catch (error) {
+
+    audioManager.playMusic(
+      '/audio/music/mainScreenTheme.mp3',
+      0.35
+    );
+    
     console.error('Error al iniciar la partida:', error);
 
     errorMessage.textContent =

@@ -162,7 +162,7 @@ export const randomNPCs = [
         name: 'W.D GOONSTER',
         modelPath: '/models/Personajes/gasterfromdeltarune.glb',
         interactionRadius: 1.5,
-        spawnChance: 100,
+        spawnChance: 0.15,
 
         spawnOptions: [
             {
@@ -223,7 +223,7 @@ export const randomNPCs = [
         name: 'Withered Bonnie',
         modelPath: '/models/Personajes/witheredBonnie.glb',
         interactionRadius: 1.5,
-        spawnChance: 100,
+        spawnChance: 0.25,
 
         spawnOptions: [
             {
@@ -277,7 +277,7 @@ export const randomNPCs = [
         name: 'Torrente - Presidente de Nox',
         modelPath: '/models/Personajes/torrente.glb',
         interactionRadius: 1.5,
-        spawnChance: 0.1,
+        spawnChance: 0.35,
         isSecret: true,
 
         spawnOptions: [
@@ -336,7 +336,7 @@ export const randomNPCs = [
             z: -17.781
         },
 
-        spawnChance: 1,
+        spawnChance: 0.001,
         isSecret: true,
 
         specialInteraction: 'goldenFreddy',
