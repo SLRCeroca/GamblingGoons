@@ -1,3 +1,4 @@
+
 export const habitualNPCs = [
     {
         id: 'Hakari',
@@ -87,7 +88,7 @@ export const habitualNPCs = [
                     }
                 ]
             }
-        ],
+        ]
     },
     {
         id: 'Dice',
@@ -128,7 +129,29 @@ export const habitualNPCs = [
             {
                 speaker: 'Gyro Zeppeli',
                 text: "Cuando gane la Steel Ball Run... Puede que me gaste el dinero en este casino."
-            },
+            }
+        ]
+    },
+    {
+        id: 'Husk',
+        name: 'Husk',
+        modelPath: '/models/Personajes/husk.glb',
+        interactionRadius: 1.5,
+        position: {
+            x: -1.174,
+            y: 0.295,
+            z: 7.786
+        },
+        lookAt: {
+            x: -1.4,
+            z: 9.2
+        },
+        rotationOffset: 0,
+        dialogues: [
+            {
+                speaker: 'Husk',
+                text: 'No te hace falta el amor cuando viene en botella.'
+            }
         ]
     }
 ];
@@ -180,17 +203,17 @@ export const randomNPCs = [
             },
             {
                 speaker: 'W.D GOONSTER',
-                text: '❄︎☟︎✋︎💧︎ 🕈︎✌︎💧︎ ⚐︎🕆︎☼︎ ☝︎✌︎💣︎👌︎☹︎✋︎☠︎☝︎ ☝︎⚐︎⚐︎☠︎💧︎🖳︎ 👍︎✌︎💧︎✋︎☠︎⚐︎ ☠︎✋︎☝︎☟︎❄︎✏︎✏︎✏︎.'
+                text: '❄︎☟︎✋︎💧︎ 🕈︎✌︎💧︎ ⚐︎🕆︎☼︎ ☝︎✌︎💣︎👌︎☹︎✋︎☠︎☝︎ ☝︎⚐︎⚐︎☠︎💧︎🖳︎ 👍︎✌︎💣︎👌︎✋︎☠︎⚐︎ ☠︎✋︎☝︎☟︎❄︎✏︎✏︎✏︎.'
             }
         ],
         dialogueOptions: [
             {
-                text: 'Khe?',   
+                text: 'Khe?',
                 response: [
                     {
                         speaker: 'W.D GOONSTER',
                         text: 'Juega mi deltarune'
-                    },
+                    }
                 ]
             }
         ]
@@ -248,5 +271,53 @@ export const randomNPCs = [
                 text: '¿Si le hago unscrew a la tragaperras, crees que nos sale jackpot?'
             }
         ]
+    },
+    {
+        id: 'NoxPresidente',
+        name: 'Torrente - Presidente de Nox',
+        modelPath: '/models/Personajes/torrente.glb',
+        interactionRadius: 1.5,
+        spawnChance: 0.1,
+        isSecret: true,
+
+        spawnOptions: [
+            {
+                position: { x: -6.3, z: 4.4 },
+                lookAt: { x: -6.2, z: 4.4 }
+            },
+            {
+                position: { x: -11.5, z: 6.9 },
+                lookAt: { x: -10.5, z: 7.9 }
+            },
+            {
+                position: { x: -6.496, z: -7.755 },
+                lookAt: { x: 6.496, z: -7.755 }
+            },
+            {
+                position: { x: 0, z: 17 },
+                lookAt: { x: 0, z: 0 }
+            }
+        ],
+
+        rotationOffset: 0,
+        
+dialogues: [
+    {
+        speaker: 'Torrente - Presidente de Nox',
+        text: '¡HOMBRE, HOMBRE! ¿QUÉ PASA, MUCHACHOS? ¡SOY TORRENTE, PRESIDENTE DE NOX! ¡AQUÍ ESTAMOS, DÁNDOLO TODO, COÑO!'
+    }
+],
+dialogueOptions: [
+    {
+        text: '¡TORRENTE PRESIDENTE! ¡TE VOTÉ!',
+        response: [
+            {
+                speaker: 'Torrente - Presidente de Nox',
+                text: '¡QUÉ BIEN, PISHILLA! ¡PERO YO NO HE ESTAO POR AQUÍ, EH! ¡TÚ NO HAS VISTO NÁ, JA, JA, JA!'
+            }
+        ]
+    }
+]
+
     }
 ];

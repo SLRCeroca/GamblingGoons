@@ -198,6 +198,9 @@ export class Player1 {
     }
 
     async load() {
+        if (this.model) {
+            this.unload();
+        }
         const loader = new GLTFLoader();
         const gltf = await loader.loadAsync(this.modelPath);
 
@@ -561,7 +564,52 @@ export class Player1 {
         return this.model.position.clone();
     }
 
+
+    unload() {
+        if (!this.model) return;
+
+        // Desconectar el modelo de la escena.
+        this.scene.remove(this.model);
+
+        // Liberar geometrías, materiales y texturas.
+        this.model.traverse((object) => {
+            if (!object.isMesh) return;
+
+            object.geometry?.dispose();
+
+            const materials = Array.isArray(object.material)
+                ? object.material
+                : [object.material];
+
+            for (const material of materials) {
+                if (!material) continue;
+
+                for (const value of Object.values(material)) {
+                    if (value?.isTexture) {
+                        value.dispose();
+                    }
+                }
+
+                material.dispose();
+            }
+        });
+
+        // Limpiar referencias y estado visual.
+        this.model = null;
+        this.transparencyMaterials = [];
+        this.currentOpacity = 1;
+        this.staticColliders = [];
+
+        this.clearKeys();
+        this.clearActions();
+
+        console.log(`[PLAYER P${this.playerNumber}] Modelo eliminado.`);
+    }
+
+
     dispose() {
+        this.unload();
+
         window.removeEventListener(
             'keydown',
             this.handleKeyDown

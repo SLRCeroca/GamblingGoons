@@ -459,6 +459,25 @@ function startGameOver() {
     () => {
       gameOverSequence = null;
 
+      // Eliminar los personajes de la partida anterior.
+      player1.unload();
+      player2.unload();
+
+      // Limpiar referencias de cámara y managers.
+      player1.setCamera(null);
+      player2.setCamera(null);
+
+      player1.npcManager = null;
+      player2.npcManager = null;
+
+      splitScreen = null;
+      npcManager = null;
+      npcSpawner = null;
+
+      blackjackTables = [];
+      slotMachinesLoaded = [];
+      crapsTables = [];
+
       mainMenu.classList.remove('hidden');
       customizationScreen.classList.add('screen-hidden');
 
@@ -475,6 +494,33 @@ function startGameOver() {
   gameOverSequence.run();
 }
 
+
+
+/* ==============================
+   LIMPIAR PARTIDA ANTERIOR
+================================ */
+
+function cleanupPreviousGame() {
+  // Eliminar los personajes.
+  player1.unload();
+  player2.unload();
+
+  // Limpiar referencias de cámara y managers.
+  player1.setCamera(null);
+  player2.setCamera(null);
+
+  player1.npcManager = null;
+  player2.npcManager = null;
+
+  // Liberar referencias de los sistemas de juego.
+  splitScreen = null;
+  npcManager = null;
+  npcSpawner = null;
+
+  blackjackTables = [];
+  slotMachinesLoaded = [];
+  crapsTables = [];
+}
 
 /* ==============================
    FINAL NORMAL
@@ -493,10 +539,13 @@ function startGoodEnding() {
   player2.clearActions();
   player2.setMovementEnabled(false);
 
-  document.getElementById('game-hud').classList.add('hud-hidden');
+  document.getElementById('game-hud')
+    .classList.add('hud-hidden');
 
   finalSequence = new FinalSequence(renderer, () => {
     finalSequence = null;
+
+    cleanupPreviousGame();
 
     mainMenu.classList.remove('hidden');
     customizationScreen.classList.add('screen-hidden');
@@ -513,6 +562,10 @@ function startGoodEnding() {
   finalSequence.run();
 }
 
+/* ==============================
+   FINAL SECRETO
+================================ */
+
 function startSecretEnding() {
   if (!gameStarted || secretEndingSequence) return;
 
@@ -526,10 +579,13 @@ function startSecretEnding() {
   player2.clearActions();
   player2.setMovementEnabled(false);
 
-  document.getElementById('game-hud').classList.add('hud-hidden');
+  document.getElementById('game-hud')
+    .classList.add('hud-hidden');
 
   secretEndingSequence = new SecretEndingSequence(renderer, () => {
     secretEndingSequence = null;
+
+    cleanupPreviousGame();
 
     mainMenu.classList.remove('hidden');
     customizationScreen.classList.add('screen-hidden');
@@ -545,6 +601,7 @@ function startSecretEnding() {
 
   secretEndingSequence.run();
 }
+
 
 
 /* ==============================
@@ -573,13 +630,13 @@ async function startGame(solo = false) {
   startGameButton.textContent = 'CARGANDO...';
 
   try {
-    if (goonSettings[0].secretSkin) {
-      player1.setSkin(goonSettings[0].secretSkin);
-    }
+    player1.setSkin(
+      goonSettings[0].secretSkin || '/models/Personajes/Rojo.glb'
+    );
 
-    if (goonSettings[1].secretSkin) {
-      player2.setSkin(goonSettings[1].secretSkin);
-    }
+    player2.setSkin(
+      goonSettings[1].secretSkin || '/models/Personajes/Negro.glb'
+    );
     // En solitario solo se carga el Goon rojo.
     if (solo) {
       await player1.load();

@@ -37,7 +37,8 @@ export class NPCSpawner {
         // Los habituales conservan sus posiciones predeterminadas.
         const selectedNPCs = habitualNPCs.map(data => ({
             ...data,
-            position: { ...data.position }
+            position: { ...data.position },
+            lookAt: data.lookAt ? { ...data.lookAt } : null
         }));
 
         const occupiedPositions = [
@@ -54,9 +55,12 @@ export class NPCSpawner {
         const availablePositions = [...this.spawnPositions]
             .sort(() => Math.random() - 0.5);
 
-        // Generar NPCs aleatorios.
-        for (const data of randomNPCs) {
-            if (Math.random() >= data.spawnChance) continue;
+        // Intentar generar un NPC aleatorio en una posición disponible.
+        const trySpawnRandomNPC = data => {
+            let position;
+            let lookAt = data.lookAt
+                ? { ...data.lookAt }
+                : null;
 
             // NPC con posiciones personalizadas.
             if (data.spawnOptions?.length) {
@@ -64,45 +68,50 @@ export class NPCSpawner {
                     option => !isPositionOccupied(option.position)
                 );
 
-                if (availableOptions.length === 0) continue;
+                if (availableOptions.length === 0) return false;
 
                 const selectedOption = availableOptions[
                     Math.floor(Math.random() * availableOptions.length)
                 ];
 
-                const position = { ...selectedOption.position };
+                position = { ...selectedOption.position };
 
-                occupiedPositions.push(position);
+                lookAt = selectedOption.lookAt
+                    ? { ...selectedOption.lookAt }
+                    : null;
+            } else {
+                // NPC con posiciones generales.
+                const availableIndex = availablePositions.findIndex(
+                    pos => !isPositionOccupied(pos)
+                );
 
-                selectedNPCs.push({
-                    ...data,
-                    position,
-                    lookAt: selectedOption.lookAt
-                        ? { ...selectedOption.lookAt }
-                        : null
-                });
+                if (availableIndex === -1) return false;
 
-                continue;
+                position = {
+                    ...availablePositions.splice(availableIndex, 1)[0]
+                };
             }
-
-            // NPC con posiciones generales.
-            const availableIndex = availablePositions.findIndex(
-                position => !isPositionOccupied(position)
-            );
-
-            if (availableIndex === -1) continue;
-
-            const position = availablePositions.splice(
-                availableIndex,
-                1
-            )[0];
 
             occupiedPositions.push({ ...position });
 
             selectedNPCs.push({
                 ...data,
-                position: { ...position }
+                position,
+                lookAt
             });
+
+            return true;
+        };
+
+        // Comprobar qué NPCs aleatorios cumplen su probabilidad.
+        const eligibleNPCs = randomNPCs.filter(
+            data => Math.random() < data.spawnChance
+        );
+
+        // Generar todos los NPCs elegibles.
+        // Cada entrada de randomNPCs solo se procesa una vez.
+        for (const data of eligibleNPCs) {
+            trySpawnRandomNPC(data);
         }
 
         // Crear y registrar los NPCs del nuevo día.
