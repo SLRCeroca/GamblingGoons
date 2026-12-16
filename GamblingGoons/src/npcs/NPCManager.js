@@ -60,6 +60,8 @@ export class NPCManager {
         this.dayStartMoney = this.gameState?.money ?? 0;
         this.changingDay = false;
         this.ending = false;
+        this.goldenFreddyActive = false;
+        this.goldenFreddyRewardClaimed = false;
     }
 
     // =====================================
@@ -1101,6 +1103,136 @@ export class NPCManager {
     }
 
     // =====================================
+    // GOLDEN FREDDY - JUMPSCARE
+    // =====================================
+
+    async triggerGoldenFreddy(playerNumber, npc) {
+        if (this.goldenFreddyActive) return;
+        if (npc.specialInteractionUsed) return;
+        if (this.goldenFreddyRewardClaimed) return;
+
+        this.goldenFreddyActive = true;
+        npc.specialInteractionUsed = true;
+
+        // Bloquear a todos los jugadores activos.
+        const activePlayers = this.getActivePlayers();
+
+        activePlayers.forEach(number => {
+            const player = this.players[number - 1];
+
+            player.clearActions();
+            player.setMovementEnabled(false);
+        });
+
+        // Ocultar los diálogos normales.
+        activePlayers.forEach(number => {
+            this.hideOverlay(number);
+        });
+
+        // Crear overlay del jumpscare.
+        const jumpscare = document.createElement('div');
+
+        Object.assign(jumpscare.style, {
+            position: 'fixed',
+            inset: '0',
+            width: '100vw',
+            height: '100vh',
+            zIndex: '99999',
+            background: '#000',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            overflow: 'hidden',
+            pointerEvents: 'none'
+        });
+
+        const image = document.createElement('img');
+
+        image.src = '/textures/jumpscares/goldenFreddy.png';
+
+        Object.assign(image.style, {
+            width: '100%',
+            height: '100%',
+            objectFit: 'cover'
+        });
+
+        jumpscare.appendChild(image);
+        document.body.appendChild(jumpscare);
+
+        // Reproducir sonido.
+        const sound = new Audio(
+            '/audio/sfx/goldenFreddyJumpscare.mp3'
+        );
+
+        sound.volume = 1;
+        sound.loop = false;
+
+        sound.play().catch(error => {
+            console.warn(
+                '[GOLDEN FREDDY] No se pudo reproducir el sonido:',
+                error
+            );
+        });
+
+        // Mantener el jumpscare visible.
+        await new Promise(resolve => setTimeout(resolve, 2500));
+
+        // Retirar imagen y detener sonido.
+        jumpscare.remove();
+
+        sound.pause();
+        sound.currentTime = 0;
+
+        // Entregar recompensa.
+        if (!this.goldenFreddyRewardClaimed) {
+            this.gameState.addMoney(1000);
+            this.goldenFreddyRewardClaimed = true;
+
+            console.log(
+                '[GOLDEN FREDDY] ¡Recompensa obtenida: 1000$!'
+            );
+        }
+
+        // Mostrar recompensa.
+        const reward = document.createElement('div');
+
+        reward.textContent = '+1.000$';
+
+        Object.assign(reward.style, {
+            position: 'fixed',
+            inset: '0',
+            zIndex: '99999',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: 'rgba(0,0,0,.92)',
+            color: '#ffd700',
+            fontFamily: 'Arial, sans-serif',
+            fontSize: 'clamp(24px, 5vw, 52px)',
+            fontWeight: '900',
+            textAlign: 'center',
+            textShadow: '0 0 20px rgba(255,215,0,.8)',
+            pointerEvents: 'none'
+        });
+
+        document.body.appendChild(reward);
+
+        await new Promise(resolve => setTimeout(resolve, 1800));
+
+        reward.remove();
+
+        // Recuperar control.
+        activePlayers.forEach(number => {
+            const player = this.players[number - 1];
+
+            player.clearActions();
+            player.setMovementEnabled(true);
+        });
+
+        this.goldenFreddyActive = false;
+    }
+
+    // =====================================
     // ACTUALIZACIÓN
     // =====================================
 
@@ -1112,6 +1244,7 @@ export class NPCManager {
         }
 
         if (this.changingDay) return;
+        if (this.goldenFreddyActive) return;
 
         const activePlayers = this.getActivePlayers();
 
@@ -1155,6 +1288,24 @@ export class NPCManager {
             // NPCs y fantasmas tienen prioridad sobre máquinas.
             if (npc) {
                 this.clearExternalPrompt(playerNumber);
+
+                // Interacción especial de Golden Freddy.
+                if (npc.specialInteraction === 'goldenFreddy') {
+                    this.showOverlay(
+                        playerNumber,
+                        npc.name,
+                        '...',
+                        playerNumber === 1
+                            ? 'E: MIRAR'
+                            : 'I: MIRAR'
+                    );
+
+                    if (player.consumeAction('confirm')) {
+                        this.triggerGoldenFreddy(playerNumber, npc);
+                    }
+
+                    continue;
+                }
 
                 if (npc.type === 'casinoExit') {
                     this.showOverlay(

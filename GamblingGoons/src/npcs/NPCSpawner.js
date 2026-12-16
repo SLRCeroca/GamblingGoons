@@ -62,8 +62,15 @@ export class NPCSpawner {
                 ? { ...data.lookAt }
                 : null;
 
+            // NPC con posición fija.
+            if (data.position) {
+                if (isPositionOccupied(data.position)) return false;
+
+                position = { ...data.position };
+            }
+
             // NPC con posiciones personalizadas.
-            if (data.spawnOptions?.length) {
+            else if (data.spawnOptions?.length) {
                 const availableOptions = data.spawnOptions.filter(
                     option => !isPositionOccupied(option.position)
                 );
@@ -79,8 +86,10 @@ export class NPCSpawner {
                 lookAt = selectedOption.lookAt
                     ? { ...selectedOption.lookAt }
                     : null;
-            } else {
-                // NPC con posiciones generales.
+            }
+
+            // NPC con posiciones generales.
+            else {
                 const availableIndex = availablePositions.findIndex(
                     pos => !isPositionOccupied(pos)
                 );

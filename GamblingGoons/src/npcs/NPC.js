@@ -11,7 +11,8 @@ export class NPC {
         rotationOffset = Math.PI,
         dialogues,
         dialogueOptions = [],
-        interactionRadius = 3
+        interactionRadius = 3,
+        specialInteraction = null,
     }) {
         this.id = id;
         this.name = name;
@@ -30,6 +31,9 @@ export class NPC {
         this.model = null;
         this.interactable = true;
         this.collisionRadius = 0.4;
+
+        this.specialInteraction = specialInteraction || null;
+        this.specialInteractionUsed = false;
     }
 
     async load(scene) {

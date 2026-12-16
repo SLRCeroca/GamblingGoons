@@ -300,24 +300,48 @@ export const randomNPCs = [
         ],
 
         rotationOffset: 0,
-        
-dialogues: [
-    {
-        speaker: 'Torrente - Presidente de Nox',
-        text: '¡HOMBRE, HOMBRE! ¿QUÉ PASA, MUCHACHOS? ¡SOY TORRENTE, PRESIDENTE DE NOX! ¡AQUÍ ESTAMOS, DÁNDOLO TODO, COÑO!'
-    }
-],
-dialogueOptions: [
-    {
-        text: '¡TORRENTE PRESIDENTE! ¡TE VOTÉ!',
-        response: [
+
+        dialogues: [
             {
                 speaker: 'Torrente - Presidente de Nox',
-                text: '¡QUÉ BIEN, PISHILLA! ¡PERO YO NO HE ESTAO POR AQUÍ, EH! ¡TÚ NO HAS VISTO NÁ, JA, JA, JA!'
+                text: '¡HOMBRE, HOMBRE! ¿QUÉ PASA, MUCHACHOS? ¡SOY TORRENTE, PRESIDENTE DE NOX! ¡AQUÍ ESTAMOS, DÁNDOLO TODO, COÑO!'
+            }
+        ],
+        dialogueOptions: [
+            {
+                text: '¡TORRENTE PRESIDENTE! ¡TE VOTÉ!',
+                response: [
+                    {
+                        speaker: 'Torrente - Presidente de Nox',
+                        text: '¡QUÉ BIEN, PISHILLA! ¡PERO YO NO HE ESTAO POR AQUÍ, EH! ¡TÚ NO HAS VISTO NÁ, JA, JA, JA!'
+                    }
+                ]
             }
         ]
-    }
-]
 
+    },
+    {
+        id: 'GoldenFreddy',
+        name: 'Golden Freddy',
+        modelPath: '/models/Personajes/goldenFreddy.glb',
+
+        position: {
+            x: 6.023,
+            y: 0.20,
+            z: -16.781
+        },
+
+        lookAt: {
+            x: 6.023,
+            z: -17.781
+        },
+
+        spawnChance: 1,
+        isSecret: true,
+
+        specialInteraction: 'goldenFreddy',
+
+        dialogues: [],
+        dialogueOptions: []
     }
 ];
